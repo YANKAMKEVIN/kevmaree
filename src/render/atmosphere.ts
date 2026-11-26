@@ -66,7 +66,9 @@ export class Atmosphere {
     const lg = this.light.getContext('2d')!;
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, lw, lh);
-    lg.fillStyle = `rgba(10,26,51,${dk * 0.72})`;
+    // Sur une île, pas de lanterne : une nuit de pleine lune, plus claire qu'en mer.
+    const depth = s.mode === 'sea' ? 0.72 : 0.5;
+    lg.fillStyle = `rgba(10,26,51,${dk * depth})`;
     lg.fillRect(0, 0, lw, lh);
     lg.globalCompositeOperation = 'destination-out';
     const hole = (x: number, y: number, r: number, a: number) => {
@@ -92,7 +94,9 @@ export class Atmosphere {
       }
     }
     if (s.mode === 'island' && s.scene?.solved) hole(s.scene.altar.x, s.scene.altar.y, 260, 1);
-    for (const p of s.players) hole(p.pos.x, p.pos.y, 90, 0.55);
+    if (s.mode === 'island' && s.scene && !s.scene.solved) hole(s.scene.altar.x, s.scene.altar.y, 140, 0.6);
+    const torch = s.mode === 'sea' ? 90 : 150;
+    for (const p of s.players) hole(p.pos.x, p.pos.y, torch, 0.6);
     lg.globalCompositeOperation = 'source-over';
     g.drawImage(this.light, 0, 0, w, h);
     // Halo chaud additif

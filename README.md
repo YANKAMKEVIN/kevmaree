@@ -85,7 +85,7 @@ src/
   - L'éclairage de nuit est calculé en demi-résolution.
   - La qualité baisse automatiquement sous 42 images par seconde.
   - Un pas de simulation avec deux IA coûte environ 0,03 ms.
-- **Images** : les illustrations et textures se placent dans `public/assets/<nom>.webp`. Chaque image a une version de secours dessinée en code, donc le jeu reste complet même sans elles.
+- **Images** : 34 illustrations, icônes, décors et textures générées avec Codex, converties en WebP (2,1 Mo au total) dans `public/assets/`. Chaque image a une version de secours dessinée en code, donc le jeu reste complet même si l'une d'elles manque.
 
 ## Captures
 
@@ -99,4 +99,4 @@ src/
 
 ## Crédits
 
-Conception, code, sons et musique générés pour Kevmarée. Les polices Fraunces et Nunito sont distribuées sous licence SIL Open Font.
+Conception, code, sons et musique générés pour Kevmarée. Illustrations générées avec Codex. Les polices Fraunces et Nunito sont distribuées sous licence SIL Open Font.
