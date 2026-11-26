@@ -2,6 +2,8 @@
 
 **Survivre à deux. Rallumer le phare.**
 
+**[Jouer dans le navigateur](https://yankamkevin.github.io/kevmaree/)**
+
 Kevmarée est un jeu de survie coopératif en vue de dessus. Lio et Maëlle ont fait naufrage sur un radeau de quatre planches. Il faut repêcher les débris au grappin, agrandir le radeau, boire, manger et tenir le Rôdeur à distance. La météo change sans prévenir. Quand la voile est montée, on part vers des îles à découvrir et on rapporte les trois fragments qui rallumeront le Phare d'Aube.
 
 ![Le radeau en pleine mer](docs/captures/02-radeau.webp)
