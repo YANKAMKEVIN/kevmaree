@@ -58,20 +58,23 @@ Une partie complète dure entre 10 et 20 minutes.
 ```bash
 npm run check      # types + lint + tests unitaires + build
 npm run coverage   # couverture (seuils bloquants)
-npm run e2e        # Playwright : desktop + mobile
+npm run e2e        # Playwright : desktop + mobile (port au choix : PW_PORT=5555 npm run e2e)
 ```
 
-- **Tests unitaires** : 128 tests Vitest. Ils couvrent la simulation, l'IA, la sauvegarde et un budget de performance. La couverture est de 96 % des lignes, avec des seuils bloquants dans la CI.
+- **Tests unitaires** : 207 tests Vitest. Ils couvrent la simulation (dont des invariants : deux joueurs qui appuient au hasard pendant quatre minutes ne produisent ni NaN ni inventaire négatif), l'IA, la sauvegarde, la boucle à pas fixe, la caméra, le routage des événements et un budget de performance. La couverture dépasse 96 % des lignes, avec des seuils bloquants dans la CI. Un test refuse tout fichier source de plus de 400 lignes.
 - **Parcours complet automatisé** : un bot joue la partie de bout en bout sur cinq graines, jusqu'au phare. Il tourne dans les tests unitaires et dans un vrai navigateur (`/?bot&speed=40`).
-- **Tests de bout en bout** : ils vérifient l'écran titre sans erreur, une partie solo avec déplacement, pause, sauvegarde, rechargement et reprise, la coop clavier à deux, et le joystick tactile sur un Pixel 7.
+- **Tests de bout en bout** (10) : écran titre sans erreur ; partie solo avec déplacement, pause, sauvegarde, rechargement et reprise ; coop clavier à deux ; parcours complet par les IA ; sauvegarde illisible, `localStorage` inaccessible et stockage plein. Sur Pixel 7 : joystick, boutons tactiles (grappin maintenu, construction, pause au doigt), pas de défilement horizontal, canvas plafonné à 2 pixels physiques par pixel CSS, pause et sauvegarde quand l'onglet passe en arrière-plan.
+- **Sauvegarde** : enveloppe versionnée avec somme de contrôle, migrations, validation structurelle, copie de secours qui n'est jamais écrasée par une sauvegarde abîmée, nouvel essai quand le stockage est plein, repli en mémoire si `localStorage` est inaccessible. Le joueur est prévenu si la sauvegarde échoue.
 - **CI GitHub Actions** : deux jobs bloquants, d'abord types, lint, couverture et build, puis Playwright.
 
 ## Architecture
 
 ```
 src/
+  game.ts   chef d'orchestre : phases, menus, sauvegarde
+  app/      boucle à pas fixe, régulateur de qualité, tampon d'appuis, routage des événements, démo du titre
   sim/      simulation déterministe à pas fixe (1/60 s), sans DOM
-  ai/       cerveau partagé : IA coéquipière et bot de parcours complet
+  ai/       cerveau partagé : IA coéquipière et bot de parcours complet (mer, île, construction, déplacement)
   save/     sérialisation, somme de contrôle, migrations, secours
   render/   Canvas 2D : mer, radeau, îles, personnages, atmosphère, particules
   audio/    sons et musique générés en WebAudio
@@ -86,6 +89,8 @@ src/
   - Les particules viennent d'un pool.
   - L'éclairage de nuit est calculé en demi-résolution.
   - La qualité baisse automatiquement sous 42 images par seconde.
+  - Le jeu se met en pause et sauvegarde quand l'onglet est caché.
+  - L'interface n'écrit dans le DOM que ce qui change ; la caméra et la boucle réutilisent leurs objets.
   - Un pas de simulation avec deux IA coûte environ 0,03 ms.
 - **Images** : 34 illustrations, icônes, décors et textures générées avec Codex, converties en WebP (2,1 Mo au total) dans `public/assets/`. Chaque image a une version de secours dessinée en code, donc le jeu reste complet même si l'une d'elles manque.
 
