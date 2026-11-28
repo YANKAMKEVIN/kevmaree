@@ -259,6 +259,7 @@ describe('gestionnaire d’entrées', () => {
 
   it('solo : les commandes tactiles actives sont lues', () => {
     const { m } = manager(false);
+    const endFrame = vi.fn();
     m.touch = {
       active: true,
       read: (r: RawState) => {
@@ -267,13 +268,13 @@ describe('gestionnaire d’entrées', () => {
         r.consume = true;
         return r;
       },
-      endFrame: vi.fn(),
+      endFrame,
     } as never;
     const [a] = m.intents();
     expect(a.move.y).toBe(1);
     expect(a.consume).toBe(true);
     m.endFrame();
-    expect(m.touch!.endFrame).toHaveBeenCalled();
+    expect(endFrame).toHaveBeenCalled();
   });
 
   it('pause : un seul front par appui, au clavier comme à la manette', () => {

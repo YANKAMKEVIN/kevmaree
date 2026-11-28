@@ -1,6 +1,18 @@
 import type { GameEvent, GameState } from '../sim/types';
 import { weatherAmount } from '../sim/weather';
 
+type Mood = 'day' | 'night' | 'storm' | 'island';
+
+/** Gammes, notes fondamentales et tempos par humeur (constantes : rien n'est alloué à chaque image). */
+const SCALES: Record<Mood, readonly number[]> = {
+  day: [0, 2, 4, 7, 9, 12, 14, 16],
+  island: [0, 2, 4, 7, 9, 12, 14, 16],
+  night: [0, 3, 5, 7, 10, 12, 15],
+  storm: [0, 1, 5, 7, 8, 12],
+};
+const ROOT: Record<Mood, number> = { day: 57, island: 60, night: 53, storm: 50 };
+const TEMPO: Record<Mood, number> = { day: 0.34, island: 0.28, night: 0.5, storm: 0.24 };
+
 /** Sons entièrement synthétisés (aucun fichier) : ambiance marine, météo, effets et musique douce. */
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -17,7 +29,7 @@ export class Audio {
   private step = 0;
   musicVolume = 0.55;
   sfxVolume = 0.8;
-  private mood: 'day' | 'night' | 'storm' | 'island' = 'day';
+  private mood: Mood = 'day';
 
   /** À appeler sur une interaction utilisateur (politique d'autoplay des navigateurs). */
   unlock(): void {
@@ -128,14 +140,10 @@ export class Audio {
   /** Musique générative pentatonique : marimba + nappe, selon l'humeur. */
   private scheduleMusic(): void {
     const ctx = this.ctx!;
-    const SCALES = {
-      day: [0, 2, 4, 7, 9, 12, 14, 16],
-      island: [0, 2, 4, 7, 9, 12, 14, 16],
-      night: [0, 3, 5, 7, 10, 12, 15],
-      storm: [0, 1, 5, 7, 8, 12],
-    };
-    const ROOT = { day: 57, island: 60, night: 53, storm: 50 };
-    const tempo = { day: 0.34, island: 0.28, night: 0.5, storm: 0.24 }[this.mood];
+    const tempo = TEMPO[this.mood];
+    // Après un à-coup (chargement, ramasse-miettes), on ne rattrape pas les notes en retard :
+    // elles partiraient toutes en même temps.
+    if (this.nextNote < ctx.currentTime) this.nextNote = ctx.currentTime + 0.05;
     while (this.nextNote < ctx.currentTime + 0.3) {
       const scale = SCALES[this.mood];
       const root = ROOT[this.mood];
