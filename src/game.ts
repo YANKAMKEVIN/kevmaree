@@ -53,6 +53,8 @@ export class Game {
   private ai: [AiMemory, AiMemory] = [createMemory('lead'), createMemory('help')];
   /** Intentions réutilisées d'un pas à l'autre (pas d'allocation dans la boucle). */
   private readonly intents: [Intent, Intent] = [idleIntent(), idleIntent()];
+  /** Intentions humaines sans appui, pour les pas suivants d'une même image (réutilisées). */
+  private readonly held: [Intent, Intent] = [idleIntent(), idleIntent()];
   private last = 0;
   private saveT = 0;
   private saveWarned = false;
@@ -303,7 +305,15 @@ export class Game {
         continue;
       }
       const h = human[i]!;
-      this.intents[i] = first ? h : { ...h, action: false, consume: false, build: false };
+      if (first) this.intents[i] = h;
+      else {
+        const k = this.held[i]!;
+        k.move = h.move;
+        k.aim = h.aim;
+        k.hook = h.hook;
+        k.action = k.consume = k.build = false;
+        this.intents[i] = k;
+      }
     }
     return this.intents;
   }

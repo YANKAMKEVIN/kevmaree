@@ -34,8 +34,14 @@ export const P2_KEYS: KeySet = {
 
 export const PAUSE_KEYS = ['Escape', 'KeyP'];
 
-/** En solo, Lio répond aux deux jeux de touches. */
+let solo: KeySet | null = null;
+
+/** En solo, Lio répond aux deux jeux de touches (objet construit une fois, puis réutilisé). */
 export function soloKeys(): KeySet {
+  return (solo ??= buildSoloKeys());
+}
+
+function buildSoloKeys(): KeySet {
   const m = (a: string[], b: string[]) => [...a, ...b];
   return {
     up: m(P1_KEYS.up, P2_KEYS.up),

@@ -1,9 +1,12 @@
-import { connectedPads, readPad } from '../input/gamepad';
+import { connectedPads, emptyPad, readPad } from '../input/gamepad';
 
 /** Navigation clavier / manette dans un panneau de menu (focus sur les éléments [data-nav]). */
 export class MenuNav {
   private panel: HTMLElement | null = null;
   private prev = { up: false, down: false, left: false, right: false, ok: false, back: false };
+  private now = { up: false, down: false, left: false, right: false, ok: false, back: false };
+  private readonly pads: Gamepad[] = [];
+  private readonly padState = emptyPad();
   onBack: (() => void) | null = null;
   onMove: (() => void) | null = null;
 
@@ -69,23 +72,25 @@ export class MenuNav {
   /** À appeler à chaque image pour la manette. */
   poll(): void {
     if (!this.panel) return;
-    const pad = connectedPads()[0];
+    const pad = connectedPads(this.pads)[0];
     if (!pad) return;
-    const r = readPad(pad);
-    const now = {
-      up: r.move.y < -0.6,
-      down: r.move.y > 0.6,
-      left: r.move.x < -0.6,
-      right: r.move.x > 0.6,
-      ok: r.action,
-      back: r.build || r.pause,
-    };
-    if (now.down && !this.prev.down) this.move(1);
-    if (now.up && !this.prev.up) this.move(-1);
-    if (now.left && !this.prev.left) this.side(-1);
-    if (now.right && !this.prev.right) this.side(1);
-    if (now.ok && !this.prev.ok) (document.activeElement as HTMLElement | null)?.click();
-    if (now.back && !this.prev.back) this.onBack?.();
+    const r = readPad(pad, this.padState);
+    const now = this.now;
+    now.up = r.move.y < -0.6;
+    now.down = r.move.y > 0.6;
+    now.left = r.move.x < -0.6;
+    now.right = r.move.x > 0.6;
+    now.ok = r.action;
+    now.back = r.build || r.pause;
+    const prev = this.prev;
+    if (now.down && !prev.down) this.move(1);
+    if (now.up && !prev.up) this.move(-1);
+    if (now.left && !prev.left) this.side(-1);
+    if (now.right && !prev.right) this.side(1);
+    if (now.ok && !prev.ok) (document.activeElement as HTMLElement | null)?.click();
+    if (now.back && !prev.back) this.onBack?.();
+    // Échange des deux objets : l'état courant devient le précédent sans allocation.
     this.prev = now;
+    this.now = prev;
   }
 }
