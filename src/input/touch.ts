@@ -8,6 +8,8 @@ export class TouchControls {
   private origin = { x: 0, y: 0 };
   private vec = { x: 0, y: 0 };
   private held = { action: false, hook: false, consume: false, build: false };
+  /** Appuis vus depuis la dernière image : un tapotement plus court qu'une image n'est pas perdu. */
+  private tapped = { action: false, hook: false, consume: false, build: false };
   private knob: HTMLElement;
   private base: HTMLElement;
   active = false;
@@ -38,6 +40,7 @@ export class TouchControls {
         e.preventDefault();
         btn.setPointerCapture(e.pointerId);
         this.held[k] = true;
+        this.tapped[k] = true;
         btn.classList.add('on');
         navigator.vibrate?.(8);
       });
@@ -95,10 +98,16 @@ export class TouchControls {
   read(): RawState {
     const r = emptyRaw();
     r.move = { ...this.vec };
-    r.action = this.held.action;
-    r.hook = this.held.hook;
-    r.consume = this.held.consume;
-    r.build = this.held.build;
+    r.action = this.held.action || this.tapped.action;
+    r.hook = this.held.hook || this.tapped.hook;
+    r.consume = this.held.consume || this.tapped.consume;
+    r.build = this.held.build || this.tapped.build;
     return r;
+  }
+
+  /** Fin d'image : on oublie les tapotements déjà lus. */
+  endFrame(): void {
+    const t = this.tapped;
+    t.action = t.hook = t.consume = t.build = false;
   }
 }

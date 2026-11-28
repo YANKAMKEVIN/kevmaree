@@ -4,6 +4,7 @@ import { EventRouter } from './app/events';
 import { createHints } from './app/hints';
 import { FixedStepper, frameDelta } from './app/loop';
 import { attachMouseAim } from './app/mouse';
+import { PressBuffer } from './app/presses';
 import { QualityGovernor } from './app/quality';
 import { Audio } from './audio/audio';
 import { CFG } from './config';
@@ -46,6 +47,7 @@ export class Game {
   private readonly demo = new DemoBackdrop();
   private readonly stepper = new FixedStepper(CFG.step);
   private readonly governor = new QualityGovernor();
+  private readonly presses = new PressBuffer();
   private readonly events: EventRouter;
   private readonly hints = createHints(this.input, () => this.state);
   private ai: [AiMemory, AiMemory] = [createMemory('lead'), createMemory('help')];
@@ -171,6 +173,7 @@ export class Game {
     this.input.reset();
     this.ai = [createMemory('lead'), createMemory('help')];
     this.stepper.reset();
+    this.presses.clear();
     this.events.reset(s);
     this.renderer.resetScene();
     this.menus.close();
@@ -202,6 +205,7 @@ export class Game {
     this.menus.close();
     this.phase = 'playing';
     this.input.reset();
+    this.presses.clear();
     this.last = performance.now();
   }
 
@@ -258,11 +262,13 @@ export class Game {
     const s = this.state;
     if (this.phase === 'playing' && s) {
       const human = this.input.intents();
-      this.stepper.advance(dt, this.speed, (first) => {
+      this.presses.apply(human);
+      const steps = this.stepper.advance(dt, this.speed, (first) => {
         step(s, this.intentsFor(s, human, first));
         this.events.handle(s, s.events);
         return this.phase === 'playing';
       });
+      this.presses.settle(human, steps > 0);
       this.saveT += dt;
       if (this.saveT > AUTOSAVE_EVERY) {
         this.saveT = 0;

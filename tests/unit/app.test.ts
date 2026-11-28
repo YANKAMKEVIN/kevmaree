@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DemoBackdrop } from '../../src/app/demo';
 import { EventRouter, isNight, type EventHost } from '../../src/app/events';
 import { FixedStepper, frameDelta } from '../../src/app/loop';
+import { PressBuffer } from '../../src/app/presses';
 import { QualityGovernor } from '../../src/app/quality';
+import { idleIntent, type Intent } from '../../src/sim/intent';
 import { CFG } from '../../src/config';
 import { Camera, onIsland } from '../../src/render/camera';
 import type { GameEvent } from '../../src/sim/types';
@@ -220,5 +222,31 @@ describe('routage des événements', () => {
     const texts = h.hud.toast.mock.calls.map((c) => c[0] as string);
     expect(texts.some((x) => x.includes('relève-la') || x.includes('Relève-la'))).toBe(true);
     expect(texts.every((x) => !x.startsWith('toast.'))).toBe(true);
+  });
+});
+
+describe('tampon d’appuis (écrans 120 Hz)', () => {
+  it('un appui pendant une image sans pas de simulation est joué à l’image suivante', () => {
+    const b = new PressBuffer();
+    const f1: [Intent, Intent] = [{ ...idleIntent(), action: true }, { ...idleIntent(), build: true }];
+    b.apply(f1);
+    b.settle(f1, false); // aucune étape jouée
+    const f2: [Intent, Intent] = [idleIntent(), idleIntent()];
+    b.apply(f2);
+    expect(f2[0].action).toBe(true);
+    expect(f2[1].build).toBe(true);
+    b.settle(f2, true);
+    const f3: [Intent, Intent] = [idleIntent(), idleIntent()];
+    b.apply(f3);
+    expect(f3[0].action).toBe(false);
+  });
+  it('clear oublie les appuis gardés', () => {
+    const b = new PressBuffer();
+    const f: [Intent, Intent] = [{ ...idleIntent(), consume: true }, idleIntent()];
+    b.settle(f, false);
+    b.clear();
+    const g: [Intent, Intent] = [idleIntent(), idleIntent()];
+    b.apply(g);
+    expect(g[0].consume).toBe(false);
   });
 });

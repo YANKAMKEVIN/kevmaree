@@ -56,6 +56,7 @@ export class InputManager {
 
   endFrame(): void {
     this.kb.endFrame();
+    this.touch?.endFrame();
   }
 
   reset(): void {
