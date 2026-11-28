@@ -12,8 +12,11 @@ export interface BotRun {
 
 const LOGGED = new Set(['dock', 'undock', 'fragment', 'offer', 'build', 'win', 'lose', 'down', 'discover', 'predatorFlee', 'tileBroken']);
 
-/** Fait jouer une partie entière par deux IA (sans rendu) : sert au parcours complet automatisé. */
-export function runBot(seed: number, opts: { maxMinutes?: number; state?: GameState } = {}): BotRun {
+/**
+ * Fait jouer une partie entière par deux IA (sans rendu) : sert au parcours complet automatisé.
+ * `stopWhen` permet d'arrêter le bot à une étape précise (ex. première île) pour tester la suite.
+ */
+export function runBot(seed: number, opts: { maxMinutes?: number; state?: GameState; stopWhen?: (s: GameState) => boolean } = {}): BotRun {
   const s = opts.state ?? createGame(seed, true);
   s.players[0].ai = true;
   s.players[1].ai = true;
@@ -21,7 +24,7 @@ export function runBot(seed: number, opts: { maxMinutes?: number; state?: GameSt
   const maxSteps = (opts.maxMinutes ?? 90) * 60 * 60;
   const log: string[] = [];
   let i = 0;
-  for (; i < maxSteps && s.mode !== 'won' && s.mode !== 'lost'; i++) {
+  for (; i < maxSteps && s.mode !== 'won' && s.mode !== 'lost' && !opts.stopWhen?.(s); i++) {
     const a = think(s, s.players[0], mem[0]);
     const b = think(s, s.players[1], mem[1]);
     step(s, [a, b]);
