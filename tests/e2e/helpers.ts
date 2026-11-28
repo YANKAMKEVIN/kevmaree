@@ -21,3 +21,30 @@ export async function waitTitle(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('[data-screen=title]')).toBeVisible({ timeout: 15_000 });
 }
+
+/** Options des captures de référence (à utiliser après `hideLiveLayers`). */
+export const SHOT = {
+  animations: 'disabled',
+  caret: 'hide',
+  maxDiffPixelRatio: 0.02,
+} as const;
+
+/**
+ * Cache ce qui ne se fige pas : le canvas (partie vivante : démo du titre, vagues, particules)
+ * et les messages éphémères. Les captures comparent l'interface posée par-dessus.
+ */
+export async function hideLiveLayers(page: Page): Promise<void> {
+  await page.addStyleTag({ content: 'canvas.game { visibility: hidden !important; } .toasts { display: none !important; }' });
+}
+
+/** Lance une partie solo de graine fixe et la met en pause dès la première image dessinée. */
+export async function pausedGame(page: Page, seed = 4242): Promise<void> {
+  await page.evaluate(async (sd) => {
+    const g = (window as unknown as { __kevmaree: { newGame(c: boolean, s: number): void; togglePause(): void } }).__kevmaree;
+    g.newGame(false, sd);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    g.togglePause();
+  }, seed);
+  await expect(page.locator('[data-screen=pause]')).toBeVisible();
+}
+

@@ -142,6 +142,7 @@ export const FR = {
   'toast.downF': '{name} est à terre ! Relève-la vite.',
   'toast.revive': '{name} est de nouveau debout',
   'toast.saved': 'Partie sauvegardée',
+  'toast.saveFailed': 'Sauvegarde impossible (stockage plein ou bloqué) : la partie continue sans être enregistrée.',
   'toast.loadBackup': 'Sauvegarde abîmée : la copie de secours a été chargée.',
   'toast.loadCorrupt': 'La sauvegarde est illisible.',
   'toast.loadVersion': 'Cette sauvegarde vient d’une version plus récente du jeu.',

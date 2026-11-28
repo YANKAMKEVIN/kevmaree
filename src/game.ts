@@ -1,19 +1,25 @@
 import { createMemory, think, type AiMemory } from './ai/brain';
+import { DemoBackdrop } from './app/demo';
+import { EventRouter } from './app/events';
+import { createHints } from './app/hints';
+import { FixedStepper, frameDelta } from './app/loop';
+import { attachMouseAim } from './app/mouse';
+import { PressBuffer } from './app/presses';
+import { QualityGovernor } from './app/quality';
 import { Audio } from './audio/audio';
 import { CFG } from './config';
 import { t } from './i18n/fr';
-import { detectLayout, keyLabel, P1_KEYS, P2_KEYS, soloKeys } from './input/bindings';
+import { detectLayout } from './input/bindings';
 import { InputManager } from './input/manager';
 import { TouchControls } from './input/touch';
 import { Assets } from './render/assets';
-import { Renderer, type HintProvider } from './render/renderer';
+import { Renderer } from './render/renderer';
 import { defaultStore, SaveManager } from './save/save';
-import { contextAction } from './sim/actions';
-import type { Intent } from './sim/intent';
+import { idleIntent, type Intent } from './sim/intent';
 import { dockableIsland, setTarget } from './sim/islands';
 import { dockAt } from './sim/scenes';
 import { step } from './sim/step';
-import type { GameEvent, GameState, IslandKind, ItemId, Player } from './sim/types';
+import type { GameState, IslandKind } from './sim/types';
 import { createGame } from './sim/world';
 import { Hud } from './ui/hud';
 import { setAvailableIcons } from './ui/dom';
@@ -23,7 +29,6 @@ import { loadSettings, saveSettings, type Settings } from './ui/settings';
 type Phase = 'loading' | 'menu' | 'playing' | 'paused' | 'map' | 'ended';
 
 const AUTOSAVE_EVERY = 30;
-const DEMO_SEED = 9001;
 
 /** Chef d'orchestre : boucle à pas fixe, scènes, interface, son, sauvegarde. */
 export class Game {
@@ -37,21 +42,23 @@ export class Game {
   settings: Settings = loadSettings();
   state: GameState | null = null;
   phase: Phase = 'loading';
-  private demo: GameState | null = null;
-  private demoAi: AiMemory[] = [];
-  private demoAcc = 0;
-  private demoRuns = 0;
   speed = 1;
   botMode = false;
+  private readonly demo = new DemoBackdrop();
+  private readonly stepper = new FixedStepper(CFG.step);
+  private readonly governor = new QualityGovernor();
+  private readonly presses = new PressBuffer();
+  private readonly events: EventRouter;
+  private readonly hints = createHints(this.input, () => this.state);
   private ai: [AiMemory, AiMemory] = [createMemory('lead'), createMemory('help')];
-  private acc = 0;
+  /** Intentions réutilisées d'un pas à l'autre (pas d'allocation dans la boucle). */
+  private readonly intents: [Intent, Intent] = [idleIntent(), idleIntent()];
+  /** Intentions humaines sans appui, pour les pas suivants d'une même image (réutilisées). */
+  private readonly held: [Intent, Intent] = [idleIntent(), idleIntent()];
   private last = 0;
   private saveT = 0;
-  private fpsT = 0;
-  private fpsFrames = 0;
-  private slowSeconds = 0;
-  private mapFor = 0;
-  private wasNight = false;
+  private saveWarned = false;
+  private readonly onFrame = (now: number) => this.frame(now);
 
   constructor(readonly root: HTMLElement) {
     const canvas = root.querySelector<HTMLCanvasElement>('canvas.game')!;
@@ -74,6 +81,18 @@ export class Game {
       },
       this.settings,
     );
+    this.events = new EventRouter({
+      audio: this.audio,
+      renderer: this.renderer,
+      hud: this.hud,
+      menus: this.menus,
+      checkpoint: () => this.save(),
+      openMap: () => {
+        this.phase = 'map';
+        this.menus.map(this.state!);
+      },
+      ended: () => this.ended(),
+    });
     this.input.touch = new TouchControls(root, () => this.togglePause());
     this.input.touch.setVisible(false);
     this.input.kb.attach(window);
@@ -81,14 +100,8 @@ export class Game {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     window.addEventListener('resize', () => this.renderer.resize());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        if (this.phase === 'playing') this.togglePause();
-        this.save();
-        this.audio.suspend(true);
-      } else this.audio.suspend(false);
-    });
-    this.setupMouse(canvas);
+    document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
+    attachMouseAim(canvas, this.input, (x, y) => this.renderer.toWorld(x, y), () => this.state);
     this.applySettings(this.settings);
   }
 
@@ -104,7 +117,7 @@ export class Game {
     this.phase = 'menu';
     this.menus.title();
     this.last = performance.now();
-    requestAnimationFrame((t2) => this.frame(t2));
+    requestAnimationFrame(this.onFrame);
     if (params.has('bot')) {
       this.botMode = true;
       this.speed = Number(params.get('speed') ?? 6);
@@ -112,37 +125,16 @@ export class Game {
     }
   }
 
-  private setupMouse(canvas: HTMLCanvasElement): void {
-    let mx = 0;
-    let my = 0;
-    const aim = () => {
-      const s = this.state;
-      if (!s) return;
-      const p = s.players[0];
-      const w = this.renderer.toWorld(mx, my);
-      const d = { x: w.x - p.pos.x, y: w.y - p.pos.y };
-      const l = Math.hypot(d.x, d.y) || 1;
-      this.input.mouse.dir = { x: d.x / l, y: d.y / l };
-    };
-    canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      mx = e.offsetX;
-      my = e.offsetY;
-      if (this.input.mouse.held) aim();
-    });
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || this.input.coop) return;
-      mx = e.offsetX;
-      my = e.offsetY;
-      this.input.mouse.held = true;
-      aim();
-    });
-    window.addEventListener('pointerup', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      this.input.mouse.held = false;
-      this.input.mouse.dir = null;
-    });
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  /** Onglet caché : pause, sauvegarde et son coupé. Le navigateur suspend déjà requestAnimationFrame. */
+  onVisibility(hidden: boolean): void {
+    if (hidden) {
+      if (this.phase === 'playing') this.togglePause();
+      this.save();
+      this.audio.suspend(true);
+    } else {
+      this.audio.suspend(false);
+      this.last = performance.now();
+    }
   }
 
   applySettings(s: Settings): void {
@@ -159,15 +151,7 @@ export class Game {
       this.state.players[0].ai = true;
       this.state.players[1].ai = true;
     }
-    this.ai = [createMemory('lead'), createMemory('help')];
-    this.input.coop = coop;
-    this.input.reset();
-    this.renderer.resetScene();
-    this.menus.close();
-    this.hud.show(true);
-    this.input.touch?.setVisible(true);
-    this.phase = 'playing';
-    this.saveT = 0;
+    this.enterGame(this.state);
     this.save();
     this.hud.toast(t('toast.welcome'), 'good');
   }
@@ -181,18 +165,34 @@ export class Game {
       return;
     }
     this.state = r.state;
+    this.enterGame(r.state);
     if (r.fromBackup) this.hud.toast(t('toast.loadBackup'), 'warn');
-    this.input.coop = r.state.coop;
+  }
+
+  /** Remise à zéro commune à une nouvelle partie et à une reprise. */
+  private enterGame(s: GameState): void {
+    this.input.coop = s.coop;
     this.input.reset();
     this.ai = [createMemory('lead'), createMemory('help')];
+    this.stepper.reset();
+    this.presses.clear();
+    this.events.reset(s);
+    this.renderer.resetScene();
     this.menus.close();
     this.hud.show(true);
     this.input.touch?.setVisible(true);
     this.phase = 'playing';
+    this.saveT = 0;
+    this.last = performance.now();
   }
 
   private save(): void {
-    if (this.state && this.state.mode !== 'won' && this.state.mode !== 'lost' && !this.botMode) this.saves.save(this.state);
+    const s = this.state;
+    if (!s || s.mode === 'won' || s.mode === 'lost' || this.botMode) return;
+    if (!this.saves.save(s) && !this.saveWarned) {
+      this.saveWarned = true;
+      this.hud.toast(t('toast.saveFailed'), 'warn');
+    }
   }
 
   togglePause(): void {
@@ -207,6 +207,7 @@ export class Game {
     this.menus.close();
     this.phase = 'playing';
     this.input.reset();
+    this.presses.clear();
     this.last = performance.now();
   }
 
@@ -234,34 +235,42 @@ export class Game {
     const isl = dockableIsland(s);
     if (isl) {
       dockAt(s, isl.id);
-      this.handleEvents(s.events.splice(0));
+      this.events.handle(s, s.events.splice(0));
     }
     this.resume();
   }
 
+  private ended(): void {
+    const s = this.state!;
+    this.phase = 'ended';
+    this.saves.clear();
+    this.menus.hideArrival();
+    setTimeout(() => {
+      this.hud.show(false);
+      this.input.touch?.setVisible(false);
+      this.menus.end(s);
+    }, 1600);
+  }
+
   private frame(now: number): void {
-    requestAnimationFrame((t2) => this.frame(t2));
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    requestAnimationFrame(this.onFrame);
+    const dt = frameDelta(now, this.last);
     this.last = now;
-    this.trackFps(dt);
+    if (this.governor.sample(dt, this.settings.quality === 'auto' && this.phase === 'playing') && this.renderer.quality === 'high') {
+      this.renderer.quality = 'low';
+    }
     this.menus.nav.poll();
     if (this.input.pausePressed() && (this.phase === 'playing' || this.phase === 'paused')) this.togglePause();
     const s = this.state;
     if (this.phase === 'playing' && s) {
-      this.acc += dt * this.speed;
-      let first = true;
-      let steps = 0;
-      const humanIntents = this.input.intents();
-      while (this.acc >= CFG.step && steps < 12 * Math.max(1, this.speed)) {
-        const intents = this.intentsFor(s, humanIntents, first);
-        step(s, intents);
-        this.handleEvents(s.events);
-        first = false;
-        this.acc -= CFG.step;
-        steps++;
-        if (this.phase !== 'playing') break;
-      }
-      if (this.acc > 1) this.acc = 0;
+      const human = this.input.intents();
+      this.presses.apply(human);
+      const steps = this.stepper.advance(dt, this.speed, (first) => {
+        step(s, this.intentsFor(s, human, first));
+        this.events.handle(s, s.events);
+        return this.phase === 'playing';
+      });
+      this.presses.settle(human, steps > 0);
       this.saveT += dt;
       if (this.saveT > AUTOSAVE_EVERY) {
         this.saveT = 0;
@@ -276,7 +285,6 @@ export class Game {
     this.input.endFrame();
   }
 
-  /** Fond du menu : une vraie partie jouée par les deux IA (mode démo), vue de loin. */
   private renderTitleBackdrop(dt: number): void {
     if (this.phase === 'loading') {
       const g = this.renderer.g;
@@ -285,148 +293,28 @@ export class Game {
       g.fillRect(0, 0, this.renderer.canvas.width, this.renderer.canvas.height);
       return;
     }
-    if (!this.demo || this.demo.mode !== 'sea') {
-      this.demo = createGame(DEMO_SEED + (this.demoRuns++ % 4), false);
-      this.demo.players.forEach((p) => (p.ai = true));
-      this.demoAi = [createMemory('lead'), createMemory('help')];
-      for (let i = 0; i < 60 * 40; i++) this.stepDemo();
-    }
-    this.demoAcc += dt;
-    while (this.demoAcc >= CFG.step) {
-      this.stepDemo();
-      this.demoAcc -= CFG.step;
-    }
-    this.renderer.render(this.demo, dt, null);
+    this.renderer.render(this.demo.advance(dt), dt, null);
   }
 
-  private stepDemo(): void {
-    const d = this.demo!;
-    const it = d.players.map((p, i) => think(d, p, this.demoAi[i]!));
-    step(d, [it[0]!, it[1]!]);
-    d.events.length = 0;
-    d.players.forEach((p) => {
-      p.hunger = Math.max(p.hunger, 60);
-      p.thirst = Math.max(p.thirst, 60);
-    });
-  }
-
+  /** IA pour les joueurs pilotés, intentions humaines sinon ; les appuis ne comptent qu'au premier pas de l'image. */
   private intentsFor(s: GameState, human: [Intent, Intent], first: boolean): [Intent, Intent] {
-    const strip = (it: Intent): Intent => (first ? it : { ...it, action: false, consume: false, build: false });
-    const out: Intent[] = s.players.map((p, i) => (p.ai ? think(s, p, this.ai[i]!) : strip(human[i]!)));
-    return [out[0]!, out[1]!];
-  }
-
-  private hints: HintProvider = {
-    hint: (p: Player) => {
-      const s = this.state;
-      if (!s) return null;
-      if (p.task) return { key: '', text: t(p.task.kind === 'fish' ? 'hint.fishing' : 'hint.reviving'), progress: p.task.t / (p.task.kind === 'fish' ? CFG.fishing.time : CFG.player.reviveTime) };
-      if (!p.hint) return null;
-      if (p.ai && !s.coop) return null;
-      const keys = !s.coop ? soloKeys() : p.id === 0 ? P1_KEYS : P2_KEYS;
-      const ctx = contextAction(s, p);
-      const label = this.input.lastDevice === 'pad' ? 'A' : this.input.touch?.active && p.id === 0 ? '' : keyLabel(keys.action[0]!);
-      return { key: ctx?.run ? label : '', text: t(`hint.${p.hint}`) };
-    },
-  };
-
-  private handleEvents(events: GameEvent[]): void {
-    const s = this.state!;
-    for (const e of events) {
-      this.audio.play(e);
-      this.renderer.onEvent(e, s);
-      switch (e.type) {
-        case 'collect': {
-          const parts = (Object.keys(e.items) as ItemId[]).filter((k) => (e.items[k] ?? 0) > 0).map((k) => `+${e.items[k]} ${t(`item.${k}`)}`);
-          const at = e.pos ?? s.players[e.p]!.pos;
-          parts.forEach((txt, i) => this.renderer.floatText(at.x, at.y - 20 - i * 18, txt));
-          break;
-        }
-        case 'toast':
-          this.hud.toast(t(e.text), 'warn');
-          break;
-        case 'predatorAppear':
-          this.hud.toast(t('toast.predator'), 'warn');
-          break;
-        case 'predatorFlee':
-          this.hud.toast(t('toast.predatorFlee'), 'good');
-          break;
-        case 'discover':
-          this.hud.toast(t('toast.discover', { island: t(`island.${e.island}`) }), 'good');
-          break;
-        case 'fragment':
-          this.hud.toast(t('toast.fragment', { n: s.fragments.length }), 'good');
-          this.save();
-          break;
-        case 'offer':
-          this.hud.toast(t('toast.offer'), 'good');
-          break;
-        case 'down': {
-          const name = t(`player.${e.p}`);
-          this.hud.toast(t(e.p === 1 ? 'toast.downF' : 'toast.down', { name }), 'warn');
-          break;
-        }
-        case 'revive':
-          this.hud.toast(t('toast.revive', { name: t(`player.${e.p}`) }), 'good');
-          break;
-        case 'tileBroken':
-          this.hud.toast(t('toast.tileBroken'), 'warn');
-          break;
-        case 'weather':
-          if (e.kind === 'orage') this.hud.toast(t('toast.storm'), 'warn');
-          break;
-        case 'dock':
-          this.menus.arrival(e.island);
-          this.renderer.resetScene();
-          this.save();
-          break;
-        case 'undock':
-          this.renderer.resetScene();
-          this.save();
-          break;
-        case 'openMap':
-          if (!s.players[e.p]!.ai) {
-            this.mapFor = e.p;
-            this.phase = 'map';
-            this.menus.map(s);
-          }
-          break;
-        case 'win':
-        case 'lose':
-          this.phase = 'ended';
-          this.saves.clear();
-          this.menus.hideArrival();
-          setTimeout(() => {
-            this.hud.show(false);
-            this.input.touch?.setVisible(false);
-            this.menus.end(s);
-          }, 1600);
-          break;
-        default:
-          break;
+    for (let i = 0; i < 2; i++) {
+      const p = s.players[i]!;
+      if (p.ai) {
+        this.intents[i] = think(s, p, this.ai[i]!);
+        continue;
+      }
+      const h = human[i]!;
+      if (first) this.intents[i] = h;
+      else {
+        const k = this.held[i]!;
+        k.move = h.move;
+        k.aim = h.aim;
+        k.hook = h.hook;
+        k.action = k.consume = k.build = false;
+        this.intents[i] = k;
       }
     }
-    const night = s.dayTime > 0.78 || s.dayTime < 0.12;
-    if (night && !this.wasNight && s.mode === 'sea') this.hud.toast(t('toast.night'), 'warn');
-    this.wasNight = night;
-    void this.mapFor;
-  }
-
-  private trackFps(dt: number): void {
-    this.fpsT += dt;
-    this.fpsFrames++;
-    if (this.fpsT >= 1) {
-      const fps = this.fpsFrames / this.fpsT;
-      this.fpsT = 0;
-      this.fpsFrames = 0;
-      if (this.settings.quality === 'auto' && this.phase === 'playing') {
-        if (fps < 42) this.slowSeconds++;
-        else this.slowSeconds = Math.max(0, this.slowSeconds - 1);
-        if (this.slowSeconds >= 3 && this.renderer.quality === 'high') {
-          this.renderer.quality = 'low';
-          this.slowSeconds = 0;
-        }
-      }
-    }
+    return this.intents;
   }
 }

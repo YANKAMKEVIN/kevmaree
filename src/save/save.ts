@@ -1,6 +1,9 @@
-import { ITEM_IDS, type GameState } from '../sim/types';
+import type { GameState } from '../sim/types';
 import { checksum } from './checksum';
 import { migrate, SaveVersionError } from './migrations';
+import { validate } from './validate';
+
+export { validate } from './validate';
 
 export interface KVStore {
   getItem(k: string): string | null;
@@ -29,30 +32,29 @@ export function serialize(s: GameState, now = Date.now()): string {
   return JSON.stringify(env);
 }
 
-/** Validation structurelle minimale après migration. */
-export function validate(d: Record<string, unknown>): d is Record<string, unknown> & GameState {
-  const inv = d.inv as Record<string, unknown> | undefined;
-  const players = d.players as unknown[] | undefined;
-  const raft = d.raft as { tiles?: unknown } | undefined;
-  return (
-    typeof d.seed === 'number' &&
-    typeof d.time === 'number' &&
-    ['sea', 'island', 'won', 'lost'].includes(d.mode as string) &&
-    !!inv &&
-    ITEM_IDS.every((k) => typeof inv[k] === 'number' && Number.isFinite(inv[k] as number) && (inv[k] as number) >= 0) &&
-    Array.isArray(players) &&
-    players.length === 2 &&
-    !!raft &&
-    typeof raft.tiles === 'object' &&
-    Object.keys(raft.tiles as object).length > 0
-  );
+function envelope(text: string): Envelope {
+  const env = JSON.parse(text) as Partial<Envelope> | null;
+  if (!env || typeof env !== 'object' || env.format !== 'kevmaree' || typeof env.data !== 'string') throw new Error('Format inconnu');
+  if (checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
+  return env as Envelope;
+}
+
+/** Vrai si le texte est une enveloppe Kevmarée intacte (format et somme de contrôle), sans la migrer. */
+export function isIntact(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    envelope(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function deserialize(text: string): GameState {
-  const env = JSON.parse(text) as Envelope;
-  if (env.format !== 'kevmaree' || typeof env.data !== 'string') throw new Error('Format inconnu');
-  if (checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
-  const migrated = migrate(JSON.parse(env.data) as Record<string, unknown>);
+  const env = envelope(text);
+  const data = JSON.parse(env.data) as unknown;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Sauvegarde invalide');
+  const migrated = migrate(data as Record<string, unknown>);
   if (!validate(migrated)) throw new Error('Sauvegarde invalide');
   const s = migrated as GameState;
   s.events = [];
@@ -62,14 +64,35 @@ export function deserialize(text: string): GameState {
 export class SaveManager {
   constructor(private store: KVStore) {}
 
+  /**
+   * Écrit la partie. L'ancienne sauvegarde devient la copie de secours, mais seulement si elle est intacte :
+   * une sauvegarde abîmée n'écrase jamais une bonne copie. Si le stockage est plein, on libère la copie
+   * de secours et on réessaie une fois. Ne lève jamais d'exception : renvoie false en cas d'échec.
+   */
   save(s: GameState): boolean {
+    let text: string;
+    try {
+      text = serialize(s);
+    } catch {
+      return false;
+    }
     try {
       const prev = this.store.getItem(SLOT);
-      if (prev) this.store.setItem(BACKUP, prev);
-      this.store.setItem(SLOT, serialize(s));
+      if (isIntact(prev)) this.store.setItem(BACKUP, prev!);
+    } catch {
+      /* rotation impossible : on tente quand même l'écriture principale */
+    }
+    try {
+      this.store.setItem(SLOT, text);
       return true;
     } catch {
-      return false; // stockage plein ou indisponible : on n'interrompt pas la partie
+      try {
+        this.store.removeItem(BACKUP);
+        this.store.setItem(SLOT, text);
+        return true;
+      } catch {
+        return false; // stockage plein ou indisponible : on n'interrompt pas la partie
+      }
     }
   }
 
@@ -85,7 +108,12 @@ export class SaveManager {
       return { ok: true, state: deserialize(raw), fromBackup: false };
     } catch (e) {
       if (e instanceof SaveVersionError) return { ok: false, reason: 'version' };
-      const bak = this.store.getItem(BACKUP);
+      let bak: string | null = null;
+      try {
+        bak = this.store.getItem(BACKUP);
+      } catch {
+        /* stockage devenu indisponible */
+      }
       if (bak) {
         try {
           return { ok: true, state: deserialize(bak), fromBackup: true };

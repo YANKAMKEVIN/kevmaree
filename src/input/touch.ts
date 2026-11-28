@@ -5,9 +5,11 @@ import { emptyRaw, type RawState } from './keyboard';
 export class TouchControls {
   readonly root: HTMLElement;
   private stickId: number | null = null;
-  private origin = { x: 0, y: 0 };
-  private vec = { x: 0, y: 0 };
+  private readonly origin = { x: 0, y: 0 };
+  private readonly vec = { x: 0, y: 0 };
   private held = { action: false, hook: false, consume: false, build: false };
+  /** Appuis vus depuis la dernière image : un tapotement plus court qu'une image n'est pas perdu. */
+  private tapped = { action: false, hook: false, consume: false, build: false };
   private knob: HTMLElement;
   private base: HTMLElement;
   active = false;
@@ -38,6 +40,7 @@ export class TouchControls {
         e.preventDefault();
         btn.setPointerCapture(e.pointerId);
         this.held[k] = true;
+        this.tapped[k] = true;
         btn.classList.add('on');
         navigator.vibrate?.(8);
       });
@@ -66,11 +69,13 @@ export class TouchControls {
   private stickStart(e: PointerEvent): void {
     if (this.stickId !== null) return;
     this.stickId = e.pointerId;
-    this.origin = { x: e.clientX, y: e.clientY };
+    this.origin.x = e.clientX;
+    this.origin.y = e.clientY;
     this.base.style.left = `${e.clientX}px`;
     this.base.style.top = `${e.clientY}px`;
     this.base.classList.add('on');
-    this.vec = { x: 0, y: 0 };
+    this.vec.x = 0;
+    this.vec.y = 0;
   }
 
   private stickMove(e: PointerEvent): void {
@@ -81,24 +86,34 @@ export class TouchControls {
     const l = Math.hypot(dx, dy);
     const k = l > max ? max / l : 1;
     this.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    this.vec = { x: (dx * k) / max, y: (dy * k) / max };
+    this.vec.x = (dx * k) / max;
+    this.vec.y = (dy * k) / max;
   }
 
   private stickEnd(e: PointerEvent): void {
     if (e.pointerId !== this.stickId) return;
     this.stickId = null;
-    this.vec = { x: 0, y: 0 };
+    this.vec.x = 0;
+    this.vec.y = 0;
     this.knob.style.transform = '';
     this.base.classList.remove('on');
   }
 
-  read(): RawState {
-    const r = emptyRaw();
-    r.move = { ...this.vec };
-    r.action = this.held.action;
-    r.hook = this.held.hook;
-    r.consume = this.held.consume;
-    r.build = this.held.build;
+  /** Lit les commandes tactiles dans `out` (réutilisé d'une image à l'autre). */
+  read(r: RawState = emptyRaw()): RawState {
+    r.move.x = this.vec.x;
+    r.move.y = this.vec.y;
+    r.aim = null;
+    r.action = this.held.action || this.tapped.action;
+    r.hook = this.held.hook || this.tapped.hook;
+    r.consume = this.held.consume || this.tapped.consume;
+    r.build = this.held.build || this.tapped.build;
     return r;
+  }
+
+  /** Fin d'image : on oublie les tapotements déjà lus. */
+  endFrame(): void {
+    const t = this.tapped;
+    t.action = t.hook = t.consume = t.build = false;
   }
 }

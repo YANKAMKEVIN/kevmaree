@@ -1,25 +1,21 @@
 import { CFG } from '../config';
-import { dist, lerp } from '../core/vec';
+import { lerp } from '../core/vec';
 import { raftRadius } from '../sim/raft';
 import type { GameState, Player } from '../sim/types';
 import type { Assets } from './assets';
 import { Atmosphere } from './atmosphere';
 import { drawCharacter } from './characters';
+import { Camera, onIsland, type View } from './camera';
 import { RenderKit, type Quality } from './context';
 import { drawIslandScene, IslandCache } from './islandLayer';
 import { PAL } from './palette';
 import { Particles } from './particles';
-import { drawBuildGhosts, drawDebris, drawFoam, drawOcean, drawStations, PredatorTrail, RaftCache, type View } from './seaLayer';
+import { drawHints, drawPredatorPointer, type HintProvider } from './overlays';
+import { drawFoam, drawOcean, RaftCache } from './seaLayer';
+import { drawBuildGhosts, drawDebris, drawStations, PredatorTrail } from './seaProps';
 
-export interface HintProvider {
-  /** Texte de l'indice et libellé de touche, ou null. */
-  hint(p: Player): { key: string; text: string; progress?: number } | null;
-}
+export type { HintProvider } from './overlays';
 
-/** La scène d'île reste affichée pendant la victoire (on y rallume le phare). */
-function onIsland(s: GameState): boolean {
-  return !!s.scene && (s.mode === 'island' || s.mode === 'won' || s.mode === 'lost');
-}
 
 export class Renderer {
   readonly g: CanvasRenderingContext2D;
@@ -33,10 +29,9 @@ export class Renderer {
   w = 0;
   h = 0;
   dpr = 1;
-  cam = { x: 0, y: 0, zoom: 1 };
+  readonly cam = new Camera();
   shake = 0;
   shakeEnabled = true;
-  private lastMode = '';
   private time = 0;
 
   constructor(
@@ -73,57 +68,11 @@ export class Renderer {
     return { x: (sx - this.w / 2) / this.cam.zoom + this.cam.x, y: (sy - this.h / 2) / this.cam.zoom + this.cam.y };
   }
 
-  private updateCamera(s: GameState, dt: number): void {
-    const [a, b] = s.players;
-    const mid = { x: (a.pos.x + b.pos.x) / 2, y: (a.pos.y + b.pos.y) / 2 };
-    const minDim = Math.min(this.w, this.h);
-    let tx: number;
-    let ty: number;
-    let tz: number;
-    if (onIsland(s)) {
-      const spread = dist(a.pos, b.pos);
-      const want = Math.max(640, spread + 360);
-      tz = Math.min(1.5, Math.max(0.45, minDim / want));
-      tx = mid.x;
-      ty = mid.y;
-      if (s.mode === 'won') {
-        // Victoire : la caméra remonte vers le phare rallumé.
-        tx = s.scene!.altar.x;
-        ty = s.scene!.altar.y - 80;
-        tz = Math.min(1.1, tz);
-      }
-      const sw = s.scene!.w * CFG.tile;
-      const sh = s.scene!.h * CFG.tile;
-      const hw = this.w / 2 / tz;
-      const hh = this.h / 2 / tz;
-      tx = sw > hw * 2 ? Math.min(sw - hw, Math.max(hw, tx)) : sw / 2;
-      ty = sh > hh * 2 ? Math.min(sh - hh, Math.max(hh, ty)) : sh / 2;
-    } else {
-      const R = raftRadius(s.raft.tiles);
-      const want = Math.max(760, R * 2 + 420);
-      tz = Math.min(1.5, Math.max(0.42, minDim / want));
-      tx = mid.x * 0.35;
-      ty = mid.y * 0.35;
-    }
-    const snap = this.lastMode !== s.mode;
-    this.lastMode = s.mode;
-    const k = snap ? 1 : 1 - Math.exp(-dt * 4);
-    this.cam.x = lerp(this.cam.x, tx, k);
-    this.cam.y = lerp(this.cam.y, ty, k);
-    this.cam.zoom = lerp(this.cam.zoom, tz, snap ? 1 : 1 - Math.exp(-dt * 2));
-  }
-
-  private view(): View {
-    const hw = this.w / 2 / this.cam.zoom;
-    const hh = this.h / 2 / this.cam.zoom;
-    return { x0: this.cam.x - hw, y0: this.cam.y - hh, x1: this.cam.x + hw, y1: this.cam.y + hh };
-  }
-
   render(s: GameState, dt: number, hints: HintProvider | null): void {
     this.time += dt;
     const t = this.time;
     const g = this.g;
-    this.updateCamera(s, dt);
+    this.cam.update(s, dt, this.w, this.h);
     this.particles.update(dt);
     for (const p of s.players) if (Math.hypot(p.vel.x, p.vel.y) > 15) this.walk[p.id]! += dt * 12;
     this.trail.update(s.predator.pos.x, s.predator.pos.y, s.predator.mode === 'absent');
@@ -144,7 +93,7 @@ export class Renderer {
     g.translate(this.w / 2 + sx, this.h / 2 + sy);
     g.scale(this.cam.zoom, this.cam.zoom);
     g.translate(-this.cam.x, -this.cam.y);
-    const view = this.view();
+    const view = this.cam.view(this.w, this.h);
 
     if (onIsland(s)) {
       drawOcean(this.kit, view, 0, t * 6, t);
@@ -174,15 +123,19 @@ export class Renderer {
     this.atmo.fog(g, s, this.w, this.h, t);
     this.atmo.rain(g, s, this.w, this.h, dt, this.kit.quality);
     this.atmo.flash(g, s, this.w, this.h);
-    this.drawPredatorPointer(s, t);
-    if (hints) this.drawHints(s, hints, t);
+    drawPredatorPointer(g, s, this.w, this.h, this.toScreen, t);
+    if (hints) drawHints(g, s, hints, this.toScreen, this.cam.zoom, t);
   }
 
   private drawActors(s: GameState, t: number): void {
     const g = this.g;
     for (const p of s.players) this.drawHook(p, s);
-    const order = [...s.players].sort((a, b) => a.pos.y - b.pos.y);
-    for (const p of order) drawCharacter(g, p, t, this.walk[p.id]!);
+    // Le plus haut à l'écran est dessiné en premier (sans trier ni allouer de tableau).
+    const [a, b] = s.players;
+    const first = a.pos.y <= b.pos.y ? a : b;
+    const second = first === a ? b : a;
+    drawCharacter(g, first, t, this.walk[first.id]!);
+    drawCharacter(g, second, t, this.walk[second.id]!);
   }
 
   private drawHook(p: Player, s: GameState): void {
@@ -268,80 +221,6 @@ export class Renderer {
       g.stroke();
     }
     g.restore();
-  }
-
-  private drawPredatorPointer(s: GameState, t: number): void {
-    const pr = s.predator;
-    if (s.mode !== 'sea' || pr.mode === 'absent' || pr.mode === 'flee') return;
-    const [x, y] = this.toScreen(pr.pos.x, pr.pos.y);
-    const m = 34;
-    if (x > m && y > m && x < this.w - m && y < this.h - m) return;
-    const cx = Math.min(this.w - m, Math.max(m, x));
-    const cy = Math.min(this.h - m, Math.max(m, y));
-    const a = Math.atan2(y - this.h / 2, x - this.w / 2);
-    const g = this.g;
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(a);
-    g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.3;
-    g.fillStyle = PAL.coral;
-    g.beginPath();
-    g.moveTo(16, 0);
-    g.lineTo(-8, -11);
-    g.lineTo(-8, 11);
-    g.closePath();
-    g.fill();
-    g.restore();
-  }
-
-  private drawHints(s: GameState, hints: HintProvider, t: number): void {
-    const g = this.g;
-    for (const p of s.players) {
-      const h = hints.hint(p);
-      if (!h) continue;
-      const [x, y0] = this.toScreen(p.pos.x, p.pos.y);
-      const y = y0 - 44 * Math.max(0.8, this.cam.zoom) - Math.sin(t * 3 + p.id) * 1.5;
-      g.save();
-      g.font = '800 13px "Nunito Variable", sans-serif';
-      const tw = g.measureText(h.text).width;
-      g.font = '900 12px "Nunito Variable", sans-serif';
-      const kw = h.key ? Math.max(22, g.measureText(h.key).width + 12) : 0;
-      const w = tw + kw + (h.key ? 26 : 20);
-      const bx = x - w / 2;
-      g.fillStyle = 'rgba(16,40,58,0.82)';
-      g.beginPath();
-      g.roundRect(bx, y - 15, w, 30, 15);
-      g.fill();
-      g.strokeStyle = p.id === 0 ? 'rgba(255,107,74,0.9)' : 'rgba(46,196,182,0.95)';
-      g.lineWidth = 2;
-      g.stroke();
-      let cx = bx + 10;
-      if (h.key) {
-        g.fillStyle = PAL.foam;
-        g.beginPath();
-        g.roundRect(cx, y - 10, kw, 20, 6);
-        g.fill();
-        g.fillStyle = PAL.ink;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(h.key, cx + kw / 2, y + 1);
-        cx += kw + 8;
-      }
-      g.font = '800 13px "Nunito Variable", sans-serif';
-      g.fillStyle = PAL.foam;
-      g.textAlign = 'left';
-      g.textBaseline = 'middle';
-      g.fillText(h.text, cx, y + 1);
-      if (h.progress !== undefined) {
-        g.strokeStyle = PAL.gold;
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(bx + 12, y + 13);
-        g.lineTo(bx + 12 + (w - 24) * Math.min(1, h.progress), y + 13);
-        g.stroke();
-      }
-      g.restore();
-    }
   }
 
   onEvent(e: GameState['events'][number], s: GameState): void {

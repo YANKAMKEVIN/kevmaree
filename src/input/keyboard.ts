@@ -11,6 +11,17 @@ export interface RawState {
 
 export const emptyRaw = (): RawState => ({ move: { x: 0, y: 0 }, aim: null, action: false, hook: false, consume: false, build: false });
 
+/** Remet un état brut à zéro sans allouer (la visée garde son objet pour être réutilisée). */
+export function clearRaw(r: RawState): RawState {
+  r.move.x = 0;
+  r.move.y = 0;
+  r.aim = null;
+  r.action = r.hook = r.consume = r.build = false;
+  return r;
+}
+
+const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash']);
+
 export class Keyboard {
   readonly down = new Set<string>();
   /** Touches enfoncées depuis la dernière frame : un appui très bref n'est jamais perdu. */
@@ -23,7 +34,7 @@ export class Keyboard {
       this.down.add(e.code);
       this.tapped.add(e.code);
       for (const l of this.listeners) l(e.code);
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code)) e.preventDefault();
+      if (PREVENT.has(e.code)) e.preventDefault();
     };
     const ku = (e: KeyboardEvent) => this.down.delete(e.code);
     const blur = () => {
@@ -44,8 +55,12 @@ export class Keyboard {
     this.listeners.push(fn);
   }
 
-  any(codes: string[]): boolean {
-    return codes.some((c) => this.down.has(c) || this.tapped.has(c));
+  any(codes: readonly string[]): boolean {
+    for (let i = 0; i < codes.length; i++) {
+      const c = codes[i]!;
+      if (this.down.has(c) || this.tapped.has(c)) return true;
+    }
+    return false;
   }
 
   /** À appeler une fois par frame, après lecture des entrées. */
@@ -53,17 +68,18 @@ export class Keyboard {
     this.tapped.clear();
   }
 
-  read(keys: KeySet): RawState {
+  /** Lit un jeu de touches dans `out` (réutilisé d'une image à l'autre : aucune allocation). */
+  read(keys: KeySet, out: RawState = emptyRaw()): RawState {
     const x = (this.any(keys.right) ? 1 : 0) - (this.any(keys.left) ? 1 : 0);
     const y = (this.any(keys.down) ? 1 : 0) - (this.any(keys.up) ? 1 : 0);
     const l = Math.hypot(x, y) || 1;
-    return {
-      move: { x: x / l, y: y / l },
-      aim: null,
-      action: this.any(keys.action),
-      hook: this.any(keys.hook),
-      consume: this.any(keys.consume),
-      build: this.any(keys.build),
-    };
+    out.move.x = x / l;
+    out.move.y = y / l;
+    out.aim = null;
+    out.action = this.any(keys.action);
+    out.hook = this.any(keys.hook);
+    out.consume = this.any(keys.consume);
+    out.build = this.any(keys.build);
+    return out;
   }
 }

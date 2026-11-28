@@ -1,7 +1,7 @@
 import type { Intent } from '../sim/intent';
 import { P1_KEYS, P2_KEYS, PAUSE_KEYS, soloKeys } from './bindings';
-import { connectedPads, readPad } from './gamepad';
-import { Keyboard, type RawState } from './keyboard';
+import { connectedPads, emptyPad, padActive, readPad, type PadState } from './gamepad';
+import { clearRaw, emptyRaw, Keyboard, type RawState } from './keyboard';
 import { EdgeTracker, mergeRaw } from './merge';
 import type { TouchControls } from './touch';
 
@@ -11,7 +11,14 @@ export interface MouseAim {
   held: boolean;
 }
 
-/** Répartit claviers, manettes, tactile et souris entre les deux joueurs. */
+/** Nombre maximal de manettes lues (l'API Gamepad en expose quatre). */
+const MAX_PADS = 4;
+
+/**
+ * Répartit claviers, manettes, tactile et souris entre les deux joueurs.
+ * Tous les états intermédiaires sont préalloués : la lecture des entrées n'alloue rien à chaque image
+ * (hors tableau rendu par le navigateur pour `navigator.getGamepads()`).
+ */
 export class InputManager {
   readonly kb = new Keyboard();
   private edges = [new EdgeTracker(), new EdgeTracker()];
@@ -21,34 +28,77 @@ export class InputManager {
   coop = false;
   lastDevice: 'keyboard' | 'pad' | 'touch' = 'keyboard';
 
+  private readonly pads: Gamepad[] = [];
+  private readonly kbRaw = emptyRaw();
+  private readonly touchRaw = emptyRaw();
+  private readonly mouseRaw = emptyRaw();
+  private readonly padRaw: PadState[] = Array.from({ length: MAX_PADS }, emptyPad);
+  private readonly padAim = Array.from({ length: MAX_PADS }, () => ({ x: 0, y: 0 }));
+  private readonly list: RawState[] = [];
+  private readonly merged: [RawState, RawState] = [emptyRaw(), emptyRaw()];
+  private readonly mergedAim = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
+  private readonly out: [Intent, Intent] = [null as unknown as Intent, null as unknown as Intent];
+
+  private pad(i: number): PadState {
+    return readPad(this.pads[i]!, this.padRaw[i]!, this.padAim[i]!);
+  }
+
   raw(player: 0 | 1): RawState {
-    const pads = connectedPads();
-    const list: RawState[] = [];
+    const pads = connectedPads(this.pads);
+    const list = this.list;
+    list.length = 0;
+    const n = Math.min(pads.length, MAX_PADS);
     if (!this.coop) {
-      if (player === 1) return mergeRaw([]);
-      list.push(this.kb.read(soloKeys()));
-      for (const p of pads) list.push(readPad(p));
-      if (this.touch?.active) list.push(this.touch.read());
-      if (this.mouse.held || this.mouse.dir) list.push({ move: { x: 0, y: 0 }, aim: this.mouse.held ? this.mouse.dir : null, action: false, hook: this.mouse.held, consume: false, build: false });
+      if (player === 1) return clearRaw(this.merged[1]);
+      list.push(this.kb.read(soloKeys(), this.kbRaw));
+      for (let i = 0; i < n; i++) list.push(this.pad(i));
+      if (this.touch?.active) list.push(this.touch.read(this.touchRaw));
+      if (this.mouse.held || this.mouse.dir) {
+        const m = clearRaw(this.mouseRaw);
+        m.aim = this.mouse.held ? this.mouse.dir : null;
+        m.hook = this.mouse.held;
+        list.push(m);
+      }
     } else {
-      list.push(this.kb.read(player === 0 ? P1_KEYS : P2_KEYS));
-      if (pads.length >= 2) {
-        const p = pads[player];
-        if (p) list.push(readPad(p));
-      } else if (pads.length === 1 && player === 1) list.push(readPad(pads[0]!));
-      if (player === 0 && this.touch?.active) list.push(this.touch.read());
+      list.push(this.kb.read(player === 0 ? P1_KEYS : P2_KEYS, this.kbRaw));
+      if (n >= 2) list.push(this.pad(player));
+      else if (n === 1 && player === 1) list.push(this.pad(0));
+      if (player === 0 && this.touch?.active) list.push(this.touch.read(this.touchRaw));
     }
-    const m = mergeRaw(list);
-    if (pads.some((p) => p.buttons.some((b) => b.pressed) || p.axes.some((a) => Math.abs(a) > 0.5))) this.lastDevice = 'pad';
+    const m = mergeRaw(list, this.merged[player], list.length, this.mergedAim[player]);
+    for (let i = 0; i < n; i++) {
+      if (padActive(pads[i]!)) {
+        this.lastDevice = 'pad';
+        break;
+      }
+    }
     return m;
   }
 
+  /**
+   * Intentions des deux joueurs pour cette image. Le tableau et les intentions sont réutilisés :
+   * ils ne sont valables que jusqu'au prochain appel.
+   */
   intents(): [Intent, Intent] {
-    return [this.edges[0]!.toIntent(this.raw(0)), this.edges[1]!.toIntent(this.raw(1))];
+    this.out[0] = this.edges[0]!.toIntent(this.raw(0));
+    this.out[1] = this.edges[1]!.toIntent(this.raw(1));
+    return this.out;
   }
 
   pausePressed(): boolean {
-    const now = this.kb.any(PAUSE_KEYS) || connectedPads().some((p) => readPad(p).pause);
+    let now = this.kb.any(PAUSE_KEYS);
+    if (!now) {
+      const pads = connectedPads(this.pads);
+      for (let i = 0; i < pads.length && i < MAX_PADS; i++) {
+        if (this.pad(i).pause) {
+          now = true;
+          break;
+        }
+      }
+    }
     const edge = now && !this.pausePrev;
     this.pausePrev = now;
     return edge;
@@ -56,6 +106,7 @@ export class InputManager {
 
   endFrame(): void {
     this.kb.endFrame();
+    this.touch?.endFrame();
   }
 
   reset(): void {

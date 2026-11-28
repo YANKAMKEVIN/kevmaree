@@ -37,6 +37,14 @@ export function costHtml(cost: Partial<Record<ItemId, number>>, inv: Record<Item
     .join('');
 }
 
+/** Écrit la largeur d'une jauge seulement si elle a bougé d'au moins 0,5 %. */
+function setBar(bar: HTMLElement, cache: Int16Array, i: number, value: number): void {
+  const q = Math.round(value * 2);
+  if (cache[i] === q) return;
+  cache[i] = q;
+  bar.style.transform = `scaleX(${q / 200})`;
+}
+
 interface Card {
   root: HTMLElement;
   bars: Record<'health' | 'hunger' | 'thirst', HTMLElement>;
@@ -56,6 +64,11 @@ export class Hud {
   private lastBuild = ['', ''];
   private lastTop = '';
   private lastObj = '';
+  /** Dernières valeurs écrites dans le DOM : on n'écrit que ce qui change (pas de style recalculé à chaque image). */
+  private barCache = [new Int16Array(3).fill(-1), new Int16Array(3).fill(-1)];
+  private cardKey = ['', ''];
+  private invNums = new Map<ItemId, HTMLElement>();
+  private invLast = new Map<ItemId, number>();
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
@@ -113,26 +126,42 @@ export class Hud {
   }
 
   update(s: GameState, coop: boolean): void {
-    s.players.forEach((p, i) => {
+    for (let i = 0; i < 2; i++) {
+      const p = s.players[i]!;
       const c = this.cards[i]!;
-      c.bars.health.style.transform = `scaleX(${Math.max(0, p.health) / 100})`;
-      c.bars.hunger.style.transform = `scaleX(${p.hunger / 100})`;
-      c.bars.thirst.style.transform = `scaleX(${p.thirst / 100})`;
-      c.root.classList.toggle('down', p.state === 'down');
-      c.root.classList.toggle('low', p.hunger < 25 || p.thirst < 25 || p.health < 30);
-      c.badge.textContent = !coop && i === 1 ? t('player.ai') : '';
-    });
+      const cache = this.barCache[i]!;
+      setBar(c.bars.health, cache, 0, Math.max(0, p.health));
+      setBar(c.bars.hunger, cache, 1, p.hunger);
+      setBar(c.bars.thirst, cache, 2, p.thirst);
+      const down = p.state === 'down';
+      const low = p.hunger < 25 || p.thirst < 25 || p.health < 30;
+      const badge = !coop && i === 1 ? t('player.ai') : '';
+      const key = `${down}|${low}|${badge}`;
+      if (key !== this.cardKey[i]) {
+        this.cardKey[i] = key;
+        c.root.classList.toggle('down', down);
+        c.root.classList.toggle('low', low);
+        c.badge.textContent = badge;
+      }
+    }
     for (const id of ITEM_IDS) {
-      const c = this.invCells.get(id)!;
       const n = s.inv[id];
-      const b = c.querySelector('b')!;
-      if (b.textContent !== String(n)) {
-        b.textContent = String(n);
+      const prev = this.invLast.get(id);
+      if (prev === n) continue;
+      const c = this.invCells.get(id)!;
+      let b = this.invNums.get(id);
+      if (!b) {
+        b = c.querySelector('b')!;
+        this.invNums.set(id, b);
+      }
+      b.textContent = String(n);
+      if (prev !== undefined) {
         c.classList.remove('pop');
         void c.offsetWidth;
         c.classList.add('pop');
       }
       c.classList.toggle('zero', n === 0);
+      this.invLast.set(id, n);
     }
     this.updateTop(s);
     this.updateObjective(s);
@@ -140,6 +169,8 @@ export class Hud {
   }
 
   private updateTop(s: GameState): void {
+    const key = `${Math.round(s.dayTime * 120)}|${s.day}|${s.weather.kind}|${Math.round(s.weather.windDir * 20)}|${s.fragments.length}`;
+    if (key === this.lastTop) return;
     const night = darkness(s.dayTime) > 0.5;
     const frag = ISLAND_ORDER.slice(0, 3)
       .map((id) => `<span class="frag ${s.fragments.includes(id) ? 'on' : ''}"><img src="${iconUrl('ico_fragment')}" alt=""></span>`)
@@ -156,11 +187,8 @@ export class Hud {
         <span class="wind" style="--w:${s.weather.windDir}rad;--s:${0.5 + s.weather.wind * 0.6}">➤</span>
       </div>
       <div class="frags">${frag}</div>`;
-    const key = `${Math.round(s.dayTime * 120)}|${s.day}|${s.weather.kind}|${Math.round(s.weather.windDir * 20)}|${s.fragments.length}`;
-    if (key !== this.lastTop) {
-      this.top.innerHTML = html;
-      this.lastTop = key;
-    }
+    this.top.innerHTML = html;
+    this.lastTop = key;
   }
 
   private updateObjective(s: GameState): void {
