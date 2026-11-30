@@ -85,3 +85,29 @@ test('mobile : passer en arrière-plan met en pause et sauvegarde', async ({ pag
   await page.waitForTimeout(400);
   expect(await gameState<number>(page, 'g.state.time')).toBe(t0);
 });
+
+test('mobile : le menu de construction montre les boutons tactiles et ne cache pas les naufragés', async ({ page }) => {
+  const errors = trackErrors(page);
+  await waitTitle(page);
+  await page.evaluate(() => (window as unknown as { __kevmaree: { newGame(c: boolean, s: number): void } }).__kevmaree.newGame(false, 4242));
+  await expect.poll(() => gameState<string>(page, 'g.phase')).toBe('playing');
+  await page.tap('.tb-build');
+  const keys = page.locator('.build-panel.p0.open .bp-keys');
+  await expect(keys).toBeVisible();
+  // Libellés des boutons à l'écran, pas des touches d'un clavier absent.
+  await expect(keys).toContainText('Bâtir');
+  await expect(keys).toContainText('Action');
+  await expect(keys).toContainText('Manger');
+  await page.waitForTimeout(400); // fin de l'animation d'ouverture
+  const r = await page.evaluate(() => {
+    type G = { state: { players: { pos: { x: number; y: number } }[] }; renderer: { toScreen(x: number, y: number): [number, number] } };
+    const g = (window as unknown as { __kevmaree: G }).__kevmaree;
+    const panel = document.querySelector('.build-panel.p0')!.getBoundingClientRect();
+    const inv = document.querySelector('.hud-inv')!.getBoundingClientRect();
+    return { panel: { top: panel.top, bottom: panel.bottom }, inv: inv.top, ys: g.state.players.map((p) => g.renderer.toScreen(p.pos.x, p.pos.y)[1]) };
+  });
+  // Les deux naufragés (rayon ~16 px) restent au-dessus du menu, qui ne chevauche pas l'inventaire.
+  for (const y of r.ys) expect(y + 16).toBeLessThan(r.panel.top);
+  expect(r.panel.bottom).toBeLessThanOrEqual(r.inv);
+  expect(errors).toEqual([]);
+});
