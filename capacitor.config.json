@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevmaree",
+  "appName": "KEVMAREE",
+  "webDir": "dist",
+  "backgroundColor": "#0b3954",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#0b3954",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

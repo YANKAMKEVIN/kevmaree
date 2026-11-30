@@ -1,0 +1,8 @@
+{
+  "$comment": "Kit mobile : source de l'icône = l'illustration de l'écran titre (public/assets/titre.webp), recadrée sur Lio et Maëlle sur leur radeau. appId et nom : capacitor.config.json.",
+  "icon": {
+    "background": "public/assets/titre.webp",
+    "backgroundCrop": { "left": 40, "top": 224, "width": 800, "height": 800 },
+    "color": "#0b3954"
+  }
+}
