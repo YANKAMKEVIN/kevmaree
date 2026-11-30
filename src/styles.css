@@ -247,7 +247,7 @@ table.ctl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tb-hook { width: 66px; height: 66px; right: 96px; bottom: 6px; background: radial-gradient(circle at 40% 30%, #6fe3d7, var(--lagoon)); }
 .tb-eat { width: 56px; height: 56px; right: 12px; bottom: 98px; background: radial-gradient(circle at 40% 30%, #ffe39a, #e2a83a); }
 .tb-build { width: 56px; height: 56px; right: 86px; bottom: 84px; background: radial-gradient(circle at 40% 30%, #c79b74, var(--wood)); }
-.tb-pause { position: absolute; pointer-events: auto; top: calc(86px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 40px; height: 40px; border-radius: 12px; border: 2px solid rgba(253, 246, 227, 0.7); background: rgba(16, 40, 58, 0.55); color: var(--foam); font-size: 13px; }
+.tb-pause { position: absolute; pointer-events: auto; top: calc(86px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 44px; height: 44px; border-radius: 12px; border: 2px solid rgba(253, 246, 227, 0.7); background: rgba(16, 40, 58, 0.55); color: var(--foam); font-size: 13px; }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 760px), (max-height: 520px) {
@@ -297,6 +297,8 @@ table.ctl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .bp-title { display: inline-block; margin-right: 10px; vertical-align: middle; }
   .bp-cost { display: inline-flex; margin-bottom: 4px; vertical-align: middle; }
   .bp-keys { margin-top: 5px; white-space: nowrap; }
+  /* Sous la barre du jour : à 86 px, le bouton cachait les fragments du phare. */
+  .tb-pause { top: calc(112px + var(--safe-t)); }
 }
 /* Téléphone en paysage : la bande du bas reste libre entre joystick et boutons. */
 @media (max-height: 520px) and (orientation: landscape) {
@@ -304,6 +306,8 @@ table.ctl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .hud-objective { top: calc(52px + var(--safe-t)); }
   .toasts { top: calc(84px + var(--safe-t)); }
   .hud-inv { left: 50%; transform: translateX(-50%); max-width: none; flex-wrap: nowrap; }
+  /* À gauche sous la carte de Lio : à droite, sur un écran bas, il recouvrait le bouton Manger. */
+  .tb-pause { top: calc(76px + var(--safe-t)); right: auto; left: calc(14px + var(--safe-l)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .title-art, .end-art { animation: none; }

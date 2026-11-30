@@ -1,11 +1,12 @@
 import { CFG } from '../config';
 import { buildTarget } from '../sim/actions';
 import { RECIPES } from '../sim/items';
-import { parseKey, tileCenter } from '../sim/raft';
+import { tileCenter } from '../sim/raft';
 import type { Debris, GameState, Station } from '../sim/types';
 import type { AssetName } from './assets';
 import type { RenderKit } from './context';
 import { PAL } from './palette';
+import type { RaftIndex } from './raftIndex';
 
 /** Objets posés sur la mer et le radeau : stations, débris, fantômes de construction, sillage du Rôdeur. */
 
@@ -36,15 +37,15 @@ function drawStationFallback(g: CanvasRenderingContext2D, st: Station): void {
   g.fill();
 }
 
-export function drawStations(k: RenderKit, s: GameState, time: number): void {
+export function drawStations(k: RenderKit, s: GameState, idx: RaftIndex, time: number): void {
   const g = k.g;
-  for (const kk of Object.keys(s.raft.tiles)) {
-    const st = s.raft.tiles[kk]!.station;
+  for (const n of idx.stations) {
+    const st = s.raft.tiles[idx.keys[n]!]?.station;
     if (!st) continue;
-    const [i, j] = parseKey(kk);
-    const c = tileCenter(i, j);
+    const cx = idx.ii[n]! * T;
+    const cy = idx.jj[n]! * T;
     g.save();
-    g.translate(c.x, c.y);
+    g.translate(cx, cy);
     const img = k.img(STATION_SPRITE[st.kind]!);
     const size = st.kind === 'voile' ? 116 : 70;
     if (st.kind === 'voile') {
@@ -57,14 +58,14 @@ export function drawStations(k: RenderKit, s: GameState, time: number): void {
     g.restore();
     // Indicateurs
     if (st.kind === 'brasero' && (st.cooking > 0 || st.ready > 0)) {
-      if (Math.random() < 0.25) k.particles.spawn({ x: c.x + (Math.random() - 0.5) * 14, y: c.y - 6, vy: -30 - Math.random() * 30, vx: (Math.random() - 0.5) * 10, color: Math.random() < 0.5 ? PAL.gold : PAL.coral, size: 2.5, max: 0.8 });
-      if (st.cooking > 0) ring(g, c.x, c.y - 30, st.timer / CFG.stations.cookTime, PAL.coral);
+      if (Math.random() < 0.25) k.particles.spawn({ x: cx + (Math.random() - 0.5) * 14, y: cy - 6, vy: -30 - Math.random() * 30, vx: (Math.random() - 0.5) * 10, color: Math.random() < 0.5 ? PAL.gold : PAL.coral, size: 2.5, max: 0.8 });
+      if (st.cooking > 0) ring(g, cx, cy - 30, st.timer / CFG.stations.cookTime, PAL.coral);
     }
     const ready = st.kind === 'filet' ? st.caught.length : st.kind === 'lanterne' || st.kind === 'voile' ? 0 : st.ready;
-    if (ready > 0) badge(g, c.x + 22, c.y - 24, ready, time);
+    if (ready > 0) badge(g, cx + 22, cy - 24, ready, time);
     if (st.kind === 'collecteur' && st.ready < CFG.stations.collectorMax) {
       const rain = s.weather.kind === 'pluie' || s.weather.kind === 'orage';
-      ring(g, c.x, c.y - 30, st.timer / CFG.stations.collectorEvery, rain ? PAL.lagoon : 'rgba(46,196,182,0.6)');
+      ring(g, cx, cy - 30, st.timer / CFG.stations.collectorEvery, rain ? PAL.lagoon : 'rgba(46,196,182,0.6)');
     }
   }
 }
