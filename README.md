@@ -35,6 +35,17 @@ En solo, la souris vise le grappin avec un clic maintenu. Sur mobile, un joystic
 
 Les touches sont lues par position physique, donc le jeu marche de la même façon en AZERTY et en QWERTY. Les libellés affichés suivent la disposition détectée.
 
+## Appli Android
+
+APK installable (Capacitor), plein écran, icône (le radeau de l’écran titre) et écran de démarrage tirés des illustrations du jeu. L’APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevmaree/releases/latest/download/kevmaree.apk> (l’ouvrir, puis autoriser l’installation).
+
+- Commandes tactiles : joystick virtuel à gauche, boutons (crochet, action, manger, construire) à droite.
+- Bouton retour : il met la partie en pause (une deuxième fois, elle reprend), revient à l’écran précédent dans les menus et ne quitte l’appli que depuis l’écran titre.
+- Quand l’appli passe derrière, la partie est mise en pause et enregistrée, et le son se coupe.
+- Tout est embarqué, polices comprises : l’appli marche hors ligne.
+
+La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : réglages, commandes, choix du mode, partie en solo, déplacement au joystick, pause, arrière-plan, paysage, « Sauver et quitter ») puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Ce qu'il y a dedans
 
 - **Radeau** : grappin à charger, coffres qu'on tire plus vite à deux, et six constructions (plancher, collecteur d'eau, voile, brasero, filet, lanterne).
