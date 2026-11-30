@@ -95,3 +95,26 @@ export async function canvasDigest(page: Page): Promise<{ hash: number; colors: 
     return { hash: hash >>> 0, colors: seen.size };
   });
 }
+
+/**
+ * Radeau agrandi (7 × 5 moins deux coins) : dégâts de tous paliers, lanternes, brasero, collecteur,
+ * filet et voile. Code pour `frozenFrame({ tweak })`, à faire suivre de l'heure et de la météo voulues.
+ */
+export const BIG_RAFT = `
+  const st = (kind) => ({ kind, timer: 3, ready: 1, cooking: 0, caught: [] });
+  const T = s.raft.tiles;
+  for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) if (!T[i + ',' + j]) T[i + ',' + j] = { hp: 100 - ((i * 7 + j * 3 + 40) % 5) * 18, station: null };
+  T['2,1'].station = st('lanterne'); T['-2,-1'].station = st('brasero'); T['-3,2'].station = st('lanterne');
+  T['0,2'].station = st('collecteur'); T['3,-2'].station = st('filet'); T['1,-1'].station = st('voile');
+  delete T['3,2']; delete T['-3,-2'];
+`;
+
+/** Nuit noire et orage établi. */
+export const NIGHT_STORM = `
+  s.dayTime = 0.92;
+  s.weather.kind = 'orage'; s.weather.prev = 'orage'; s.weather.blend = 1;
+  s.weather.wind = 0.9; s.weather.windDir = 0.6; s.weather.flash = 0;
+`;
+
+/** Plein jour, temps calme. */
+export const CALM_DAY = `s.dayTime = 0.45; s.weather.kind = 'calme'; s.weather.prev = 'calme'; s.weather.blend = 1; s.weather.wind = 0.2;`;

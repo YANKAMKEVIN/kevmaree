@@ -1,8 +1,8 @@
 import { CFG } from '../config';
-import { isEdge, key, parseKey, tileCenter } from '../sim/raft';
-import type { GameState, Tile } from '../sim/types';
+import type { GameState } from '../sim/types';
 import type { View } from './camera';
 import type { RenderKit } from './context';
+import type { RaftIndex } from './raftIndex';
 
 const T = CFG.tile;
 
@@ -53,34 +53,23 @@ export function drawOcean(k: RenderKit, view: View, offX: number, offY: number, 
   g.restore();
 }
 
-function tileHash(tiles: Record<string, Tile>): string {
-  return Object.keys(tiles)
-    .sort()
-    .map((k) => `${k}:${Math.ceil(tiles[k]!.hp / 20)}`)
-    .join('|');
-}
-
-/** Le radeau est pré-rendu dans un canevas tant qu'il ne change pas. */
+/** Le radeau est pré-rendu dans un canevas tant qu'il ne change pas (voir `RaftIndex`). */
 export class RaftCache {
   private canvas = document.createElement('canvas');
-  private hash = '';
-  private min = { i: 0, j: 0 };
+  private signature = 0;
 
-  draw(k: RenderKit, s: GameState): void {
-    const h = tileHash(s.raft.tiles);
-    if (h !== this.hash) this.rebuild(k, s.raft.tiles, h);
-    const g = k.g;
-    g.drawImage(this.canvas, this.min.i * T - T / 2 - 16, this.min.j * T - T / 2 - 16);
+  draw(k: RenderKit, s: GameState, idx: RaftIndex): void {
+    if (idx.signature !== this.signature) this.rebuild(k, s, idx);
+    k.g.drawImage(this.canvas, idx.minI * T - T / 2 - 16, idx.minJ * T - T / 2 - 16);
   }
 
-  private rebuild(k: RenderKit, tiles: Record<string, Tile>, h: string): void {
-    this.hash = h;
-    const keys = Object.keys(tiles).map(parseKey);
-    const mi = Math.min(...keys.map((x) => x[0]));
-    const mj = Math.min(...keys.map((x) => x[1]));
-    const ma = Math.max(...keys.map((x) => x[0]));
-    const mb = Math.max(...keys.map((x) => x[1]));
-    this.min = { i: mi, j: mj };
+  private rebuild(k: RenderKit, s: GameState, idx: RaftIndex): void {
+    this.signature = idx.signature;
+    const tiles = s.raft.tiles;
+    const mi = idx.minI;
+    const mj = idx.minJ;
+    const ma = idx.maxI;
+    const mb = idx.maxJ;
     const c = this.canvas;
     c.width = (ma - mi + 1) * T + 32;
     c.height = (mb - mj + 1) * T + 32;
@@ -90,10 +79,12 @@ export class RaftCache {
     const oy = -mj * T + T / 2 + 16;
     // Ombre portée dans l'eau
     g.fillStyle = 'rgba(7,37,54,0.35)';
-    for (const [i, j] of keys) g.fillRect(ox + i * T - T / 2 + 5, oy + j * T - T / 2 + 9, T, T);
+    for (let x = 0; x < idx.count; x++) g.fillRect(ox + idx.ii[x]! * T - T / 2 + 5, oy + idx.jj[x]! * T - T / 2 + 9, T, T);
     const pat = k.pattern(g, 'tex_bois', 128);
-    for (const [i, j] of keys) {
-      const t = tiles[key(i, j)]!;
+    for (let n = 0; n < idx.count; n++) {
+      const i = idx.ii[n]!;
+      const j = idx.jj[n]!;
+      const t = tiles[idx.keys[n]!]!;
       const x = ox + i * T - T / 2;
       const y = oy + j * T - T / 2;
       g.save();
@@ -155,37 +146,30 @@ export class RaftCache {
 }
 
 /** Écume animée le long des bords exposés. */
-export function drawFoam(k: RenderKit, s: GameState, time: number): void {
+export function drawFoam(k: RenderKit, idx: RaftIndex, time: number): void {
   const g = k.g;
   g.save();
   g.strokeStyle = 'rgba(253,246,227,0.65)';
   g.lineWidth = 2.2;
   g.lineCap = 'round';
-  for (const kk of Object.keys(s.raft.tiles)) {
-    if (!isEdge(s.raft.tiles, kk)) continue;
-    const [i, j] = parseKey(kk);
-    const c = tileCenter(i, j);
-    for (const [di, dj] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      if (s.raft.tiles[key(i + di, j + dj)]) continue;
-      const w = Math.sin(time * 2.2 + i * 1.7 + j * 2.3) * 3;
-      const px = c.x + di * (T / 2 + 5 + w * 0.4);
-      const py = c.y + dj * (T / 2 + 5 + w * 0.4);
-      g.beginPath();
-      if (di !== 0) {
-        g.moveTo(px, py - T / 2 + 4);
-        g.quadraticCurveTo(px + di * (3 + w), py, px, py + T / 2 - 4);
-      } else {
-        g.moveTo(px - T / 2 + 4, py);
-        g.quadraticCurveTo(px, py + dj * (3 + w), px + T / 2 - 4, py);
-      }
-      g.stroke();
+  const e = idx.edges;
+  for (let n = 0; n < idx.edgeCount * 4; n += 4) {
+    const i = e[n]!;
+    const j = e[n + 1]!;
+    const di = e[n + 2]!;
+    const dj = e[n + 3]!;
+    const w = Math.sin(time * 2.2 + i * 1.7 + j * 2.3) * 3;
+    const px = i * T + di * (T / 2 + 5 + w * 0.4);
+    const py = j * T + dj * (T / 2 + 5 + w * 0.4);
+    g.beginPath();
+    if (di !== 0) {
+      g.moveTo(px, py - T / 2 + 4);
+      g.quadraticCurveTo(px + di * (3 + w), py, px, py + T / 2 - 4);
+    } else {
+      g.moveTo(px - T / 2 + 4, py);
+      g.quadraticCurveTo(px, py + dj * (3 + w), px + T / 2 - 4, py);
     }
+    g.stroke();
   }
   g.restore();
 }
-

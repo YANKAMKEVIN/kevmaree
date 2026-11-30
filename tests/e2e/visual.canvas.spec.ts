@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { canvasDigest, canvasOnly, frozenFrame, gameState, waitTitle } from './helpers';
+import { BIG_RAFT, CALM_DAY, canvasDigest, canvasOnly, frozenFrame, gameState, NIGHT_STORM, waitTitle } from './helpers';
 
 /**
  * Comparaison du canvas du jeu lui-même (mer, radeau, naufragés, île, météo, nuit).
@@ -9,13 +9,6 @@ import { canvasDigest, canvasOnly, frozenFrame, gameState, waitTitle } from './h
  * Mettre à jour après un changement voulu du rendu : `npx playwright test visual.canvas --update-snapshots`.
  */
 const CANVAS_SHOT = { maxDiffPixels: 300, animations: 'disabled' } as const;
-
-/** Nuit noire et orage établi, deux joueurs. */
-const NIGHT_STORM = `
-  s.dayTime = 0.92;
-  s.weather.kind = 'orage'; s.weather.prev = 'orage'; s.weather.blend = 1;
-  s.weather.wind = 0.9; s.weather.windDir = 0.6; s.weather.flash = 0;
-`;
 
 /** Accoste la première île (révélée puis rejointe par le radeau), en plein jour, temps clair. */
 const ISLAND = `
@@ -34,13 +27,19 @@ test.describe('canvas du jeu, image figée', () => {
   });
 
   test('en mer, de jour : radeau de départ et naufragée', async ({ page }) => {
-    await frozenFrame(page, { seed: 4242, tweak: `s.dayTime = 0.45; s.weather.kind = 'calme'; s.weather.prev = 'calme'; s.weather.blend = 1; s.weather.wind = 0.2;` });
+    await frozenFrame(page, { seed: 4242, tweak: CALM_DAY });
     await expect(page.locator('canvas.game')).toHaveScreenshot('mer-jour.png', CANVAS_SHOT);
   });
 
   test('en mer, nuit d’orage à deux : pluie, vent, obscurité et halos', async ({ page }) => {
     await frozenFrame(page, { seed: 77, coop: true, tweak: NIGHT_STORM });
     await expect(page.locator('canvas.game')).toHaveScreenshot('mer-nuit-orage.png', CANVAS_SHOT);
+  });
+
+  test('grand radeau, nuit d’orage : lanternes, brasero, dégâts et stations', async ({ page }) => {
+    await frozenFrame(page, { seed: 77, coop: true, tweak: BIG_RAFT + NIGHT_STORM });
+    expect(await gameState<number>(page, 'Object.keys(g.state.raft.tiles).length')).toBe(33);
+    await expect(page.locator('canvas.game')).toHaveScreenshot('grand-radeau-nuit.png', CANVAS_SHOT);
   });
 
   test('sur l’île des palmes', async ({ page }) => {

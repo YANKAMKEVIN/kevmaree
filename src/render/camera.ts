@@ -28,8 +28,11 @@ export class Camera {
   private readonly target = { x: 0, y: 0, zoom: 1 };
   private readonly v: View = { x0: 0, y0: 0, x1: 0, y1: 0 };
 
-  /** Point visé et zoom voulu pour un écran de w × h pixels CSS. */
-  aim(s: GameState, w: number, h: number): { x: number; y: number; zoom: number } {
+  /**
+   * Point visé et zoom voulu pour un écran de w × h pixels CSS. `raftR` : rayon du radeau s'il est
+   * déjà connu (index du rendu), sinon recalculé.
+   */
+  aim(s: GameState, w: number, h: number, raftR?: number): { x: number; y: number; zoom: number } {
     const [a, b] = s.players;
     const midX = (a.pos.x + b.pos.x) / 2;
     const midY = (a.pos.y + b.pos.y) / 2;
@@ -55,7 +58,7 @@ export class Camera {
       t.y = sh > hh * 2 ? Math.min(sh - hh, Math.max(hh, ty)) : sh / 2;
       t.zoom = tz;
     } else {
-      const want = Math.max(760, raftRadius(s.raft.tiles) * 2 + 420);
+      const want = Math.max(760, (raftR ?? raftRadius(s.raft.tiles)) * 2 + 420);
       t.zoom = Math.min(1.5, Math.max(0.42, minDim / want));
       t.x = midX * 0.35;
       t.y = midY * 0.35;
@@ -63,8 +66,8 @@ export class Camera {
     return t;
   }
 
-  update(s: GameState, dt: number, w: number, h: number): void {
-    const t = this.aim(s, w, h);
+  update(s: GameState, dt: number, w: number, h: number, raftR?: number): void {
+    const t = this.aim(s, w, h, raftR);
     const snap = this.lastMode !== s.mode;
     this.lastMode = s.mode;
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);

@@ -1,6 +1,5 @@
 import { CFG } from '../config';
 import { lerp } from '../core/vec';
-import { raftRadius } from '../sim/raft';
 import type { GameState, Player } from '../sim/types';
 import type { Assets } from './assets';
 import { Atmosphere } from './atmosphere';
@@ -10,6 +9,7 @@ import { RenderKit, type Quality } from './context';
 import { drawIslandScene, IslandCache } from './islandLayer';
 import { PAL } from './palette';
 import { Particles } from './particles';
+import { RaftIndex } from './raftIndex';
 import { drawHints, drawPredatorPointer, type HintProvider } from './overlays';
 import { drawFoam, drawOcean, RaftCache } from './seaLayer';
 import { drawBuildGhosts, drawDebris, drawStations, PredatorTrail } from './seaProps';
@@ -23,6 +23,8 @@ export class Renderer {
   readonly kit: RenderKit;
   private atmo = new Atmosphere();
   private raft = new RaftCache();
+  /** Cases, bords et stations du radeau, recalculés seulement quand il change. */
+  readonly raftIndex = new RaftIndex();
   private island = new IslandCache();
   private trail = new PredatorTrail();
   private walk = [0, 0];
@@ -62,17 +64,51 @@ export class Renderer {
     this.canvas.height = Math.round(this.h * this.dpr);
   }
 
-  toScreen = (x: number, y: number): [number, number] => [(x - this.cam.x) * this.cam.zoom + this.w / 2, (y - this.cam.y) * this.cam.zoom + this.h / 2];
+  /**
+   * Bande d'écran (px CSS, de haut en bas) où l'action doit être cadrée : sur téléphone en portrait,
+   * entre le HUD du haut et l'inventaire posé au-dessus des commandes tactiles. 0, 0 : tout l'écran.
+   */
+  private bandTop = 0;
+  private bandBottom = 0;
+
+  setPlayBand(top: number, bottom: number): void {
+    const ok = Number.isFinite(top) && Number.isFinite(bottom) && bottom - top >= 80 && top >= 0 && bottom <= this.h;
+    this.bandTop = ok ? top : 0;
+    this.bandBottom = ok ? bottom : 0;
+  }
+
+  /** Ordonnée écran (px CSS) du point visé par la caméra. */
+  get centerY(): number {
+    return this.bandBottom > 0 ? (this.bandTop + this.bandBottom) / 2 : this.h / 2;
+  }
+
+  /** Hauteur de la bande cadrée (tout l'écran par défaut). */
+  private get bandH(): number {
+    return this.bandBottom > 0 ? this.bandBottom - this.bandTop : this.h;
+  }
+
+  toScreen = (x: number, y: number): [number, number] => [(x - this.cam.x) * this.cam.zoom + this.w / 2, (y - this.cam.y) * this.cam.zoom + this.centerY];
+
+  private readonly pt = { x: 0, y: 0 };
+
+  /** Comme `toScreen`, mais écrit dans un objet réutilisé (pas d'allocation par appel). */
+  screenPoint = (x: number, y: number): { x: number; y: number } => {
+    this.pt.x = (x - this.cam.x) * this.cam.zoom + this.w / 2;
+    this.pt.y = (y - this.cam.y) * this.cam.zoom + this.centerY;
+    return this.pt;
+  };
 
   toWorld(sx: number, sy: number): { x: number; y: number } {
-    return { x: (sx - this.w / 2) / this.cam.zoom + this.cam.x, y: (sy - this.h / 2) / this.cam.zoom + this.cam.y };
+    return { x: (sx - this.w / 2) / this.cam.zoom + this.cam.x, y: (sy - this.centerY) / this.cam.zoom + this.cam.y };
   }
 
   render(s: GameState, dt: number, hints: HintProvider | null): void {
     this.time += dt;
     const t = this.time;
     const g = this.g;
-    this.cam.update(s, dt, this.w, this.h);
+    const idx = this.raftIndex;
+    idx.sync(s.raft.tiles);
+    this.cam.update(s, dt, this.w, this.bandH, idx.radius);
     this.particles.update(dt);
     for (const p of s.players) if (Math.hypot(p.vel.x, p.vel.y) > 15) this.walk[p.id]! += dt * 12;
     this.trail.update(s.predator.pos.x, s.predator.pos.y, s.predator.mode === 'absent');
@@ -90,10 +126,15 @@ export class Renderer {
     this.shake = Math.max(0, this.shake - dt * 2.5);
 
     g.save();
-    g.translate(this.w / 2 + sx, this.h / 2 + sy);
+    const cy = this.centerY;
+    g.translate(this.w / 2 + sx, cy + sy);
     g.scale(this.cam.zoom, this.cam.zoom);
     g.translate(-this.cam.x, -this.cam.y);
     const view = this.cam.view(this.w, this.h);
+    // Rectangle visible quand la caméra vise au-dessus du centre de l'écran (bande cadrée).
+    const shift = (cy - this.h / 2) / this.cam.zoom;
+    view.y0 -= shift;
+    view.y1 -= shift;
 
     if (onIsland(s)) {
       drawOcean(this.kit, view, 0, t * 6, t);
@@ -107,10 +148,10 @@ export class Renderer {
       g.save();
       const storm = s.weather.kind === 'orage' ? 2.5 : 1;
       g.rotate(Math.sin(t * 0.8) * 0.01 * storm);
-      drawFoam(this.kit, s, t);
-      this.raft.draw(this.kit, s);
+      drawFoam(this.kit, idx, t);
+      this.raft.draw(this.kit, s, idx);
       drawBuildGhosts(this.kit, s, t);
-      drawStations(this.kit, s, t);
+      drawStations(this.kit, s, idx, t);
       this.drawActors(s, t);
       g.restore();
     }
@@ -119,7 +160,7 @@ export class Renderer {
     g.restore();
 
     this.atmo.tint(g, s, this.w, this.h);
-    this.atmo.night(g, s, this.w, this.h, this.toScreen, this.cam.zoom, this.kit.quality);
+    this.atmo.night(g, s, this.w, this.h, this.screenPoint, this.cam.zoom, this.kit.quality, idx);
     this.atmo.fog(g, s, this.w, this.h, t);
     this.atmo.rain(g, s, this.w, this.h, dt, this.kit.quality);
     this.atmo.flash(g, s, this.w, this.h);
@@ -190,7 +231,7 @@ export class Renderer {
     const v = Math.hypot(s.raft.vel.x, s.raft.vel.y);
     if (v < 12) return;
     if (Math.random() < Math.min(0.9, v / 60)) {
-      const R = raftRadius(s.raft.tiles);
+      const R = this.raftIndex.radius;
       const bx = (-s.raft.vel.x / v) * R * 0.8 + (Math.random() - 0.5) * R;
       const by = (-s.raft.vel.y / v) * R * 0.8 + (Math.random() - 0.5) * R;
       this.particles.spawn({ x: bx, y: by, vx: -s.raft.vel.x * 0.8, vy: -s.raft.vel.y * 0.8, kind: 1, size: 14, color: 'rgba(253,246,227,0.6)', max: 1.4 });

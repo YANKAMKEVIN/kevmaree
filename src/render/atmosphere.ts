@@ -1,9 +1,10 @@
 import { isNight } from '../sim/predator';
-import { stationTiles, parseKey, tileCenter } from '../sim/raft';
+import { CFG } from '../config';
 import type { GameState } from '../sim/types';
 import { weatherAmount } from '../sim/weather';
 import type { Quality } from './context';
 import { mix, PAL } from './palette';
+import type { RaftIndex } from './raftIndex';
 
 /** Lumière ambiante selon l'heure : 0 = plein jour, 1 = nuit noire. */
 export function darkness(dayTime: number): number {
@@ -22,27 +23,25 @@ export function goldenHour(dayTime: number): number {
   return Math.max(d1, d2);
 }
 
-interface Drop {
-  x: number;
-  y: number;
-  z: number;
-}
+/** Nombre de gouttes de pluie (x, y, profondeur z rangés dans un seul tableau de nombres). */
+const DROPS = 260;
 
 export class Atmosphere {
-  private drops: Drop[] = [];
+  /** Gouttes : x, y, z à la suite. Un tableau typé, pas d'objets : rien n'est mis en boîte à chaque image. */
+  private drops = new Float64Array(DROPS * 3);
   private light = document.createElement('canvas');
 
   constructor() {
-    for (let i = 0; i < 260; i++) this.drops.push({ x: 0, y: 0, z: 1 });
     this.scatter();
   }
 
   /** Redistribue les gouttes de pluie (sans allocation), à partir de Math.random. */
   scatter(): void {
-    for (const d of this.drops) {
-      d.x = Math.random();
-      d.y = Math.random();
-      d.z = 0.5 + Math.random() * 0.5;
+    const d = this.drops;
+    for (let i = 0; i < d.length; i += 3) {
+      d[i] = Math.random();
+      d[i + 1] = Math.random();
+      d[i + 2] = 0.5 + Math.random() * 0.5;
     }
   }
 
@@ -62,11 +61,56 @@ export class Atmosphere {
     }
   }
 
-  /** Nuit : obscurité percée de halos (lanternes, brasero, joueurs). */
-  night(g: CanvasRenderingContext2D, s: GameState, w: number, h: number, toScreen: (x: number, y: number) => [number, number], zoom: number, q: Quality): void {
+  /** Point du monde → écran, écrit dans un objet réutilisé (fourni par le moteur de rendu). */
+  private screen: (x: number, y: number) => { x: number; y: number } = () => ({ x: 0, y: 0 });
+  private lightScale = 0.5;
+  private zoom = 1;
+
+  /** Perce l'obscurité d'un halo (en coordonnées du monde). */
+  private hole(lg: CanvasRenderingContext2D, x: number, y: number, r: number, a: number): void {
+    const p = this.screen(x, y);
+    const scale = this.lightScale;
+    const rr = r * this.zoom * scale;
+    const cx = p.x * scale;
+    const cy = p.y * scale;
+    const grad = lg.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    grad.addColorStop(0, a === 1 ? 'rgba(0,0,0,1)' : `rgba(0,0,0,${a})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    lg.fillStyle = grad;
+    lg.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+  }
+
+  /** Halo chaud additif autour d'une lanterne ou d'un brasero. */
+  private warm(g: CanvasRenderingContext2D, x: number, y: number, r: number, inner: string): void {
+    const p = this.screen(x, y);
+    const rr = r * this.zoom;
+    const grad = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
+    grad.addColorStop(0, inner);
+    grad.addColorStop(1, 'rgba(255,170,80,0)');
+    g.fillStyle = grad;
+    g.fillRect(p.x - rr, p.y - rr, rr * 2, rr * 2);
+  }
+
+  /**
+   * Nuit : obscurité percée de halos (lanternes, brasero, joueurs). Sans tableau ni fermeture
+   * créés à chaque image : les stations viennent de l'index du radeau.
+   */
+  night(
+    g: CanvasRenderingContext2D,
+    s: GameState,
+    w: number,
+    h: number,
+    screen: (x: number, y: number) => { x: number; y: number },
+    zoom: number,
+    q: Quality,
+    raft: RaftIndex,
+  ): void {
     const dk = darkness(s.dayTime);
     if (dk <= 0.01) return;
     const scale = q === 'high' ? 0.5 : 0.25;
+    this.screen = screen;
+    this.lightScale = scale;
+    this.zoom = zoom;
     const lw = Math.ceil(w * scale);
     const lh = Math.ceil(h * scale);
     if (this.light.width !== lw || this.light.height !== lh) {
@@ -81,72 +125,55 @@ export class Atmosphere {
     lg.fillStyle = `rgba(10,26,51,${dk * depth})`;
     lg.fillRect(0, 0, lw, lh);
     lg.globalCompositeOperation = 'destination-out';
-    const hole = (x: number, y: number, r: number, a: number) => {
-      const [sx, sy] = toScreen(x, y);
-      const rr = r * zoom * scale;
-      const grad = lg.createRadialGradient(sx * scale, sy * scale, 0, sx * scale, sy * scale, rr);
-      grad.addColorStop(0, `rgba(0,0,0,${a})`);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      lg.fillStyle = grad;
-      lg.fillRect(sx * scale - rr, sy * scale - rr, rr * 2, rr * 2);
-    };
-    const warm: [number, number, number][] = [];
+    const T = CFG.tile;
+    const lanterns = raft.withStation('lanterne');
+    const braseros = raft.withStation('brasero');
     if (s.mode === 'sea') {
-      for (const k of stationTiles(s.raft.tiles, 'lanterne')) {
-        const c = tileCenter(...parseKey(k));
-        hole(c.x, c.y, 260, 1);
-        warm.push([c.x, c.y, 200]);
-      }
-      for (const k of stationTiles(s.raft.tiles, 'brasero')) {
-        const c = tileCenter(...parseKey(k));
-        hole(c.x, c.y, 150, 0.85);
-        warm.push([c.x, c.y, 110]);
-      }
+      for (const n of lanterns) this.hole(lg, raft.ii[n]! * T, raft.jj[n]! * T, 260, 1);
+      for (const n of braseros) this.hole(lg, raft.ii[n]! * T, raft.jj[n]! * T, 150, 0.85);
     }
-    if (s.mode === 'island' && s.scene?.solved) hole(s.scene.altar.x, s.scene.altar.y, 260, 1);
-    if (s.mode === 'island' && s.scene && !s.scene.solved) hole(s.scene.altar.x, s.scene.altar.y, 140, 0.6);
+    if (s.mode === 'island' && s.scene?.solved) this.hole(lg, s.scene.altar.x, s.scene.altar.y, 260, 1);
+    if (s.mode === 'island' && s.scene && !s.scene.solved) this.hole(lg, s.scene.altar.x, s.scene.altar.y, 140, 0.6);
     const torch = s.mode === 'sea' ? 90 : 150;
-    for (const p of s.players) hole(p.pos.x, p.pos.y, torch, 0.6);
+    for (const p of s.players) this.hole(lg, p.pos.x, p.pos.y, torch, 0.6);
     lg.globalCompositeOperation = 'source-over';
     g.drawImage(this.light, 0, 0, w, h);
+    if (s.mode !== 'sea' || lanterns.length + braseros.length === 0) return;
     // Halo chaud additif
     g.save();
     g.globalCompositeOperation = 'lighter';
-    for (const [x, y, r] of warm) {
-      const [sx, sy] = toScreen(x, y);
-      const rr = r * zoom;
-      const grad = g.createRadialGradient(sx, sy, 0, sx, sy, rr);
-      grad.addColorStop(0, `rgba(255,170,80,${0.22 * dk})`);
-      grad.addColorStop(1, 'rgba(255,170,80,0)');
-      g.fillStyle = grad;
-      g.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
-    }
+    const inner = `rgba(255,170,80,${0.22 * dk})`;
+    for (const n of lanterns) this.warm(g, raft.ii[n]! * T, raft.jj[n]! * T, 200, inner);
+    for (const n of braseros) this.warm(g, raft.ii[n]! * T, raft.jj[n]! * T, 110, inner);
     g.restore();
   }
 
   rain(g: CanvasRenderingContext2D, s: GameState, w: number, h: number, dt: number, q: Quality): void {
     const amount = weatherAmount(s.weather, 'pluie') * 0.7 + weatherAmount(s.weather, 'orage');
     if (amount < 0.02) return;
-    const n = Math.floor(this.drops.length * amount * (q === 'high' ? 1 : 0.4));
+    const n = Math.floor(DROPS * amount * (q === 'high' ? 1 : 0.4));
     const wx = Math.cos(s.weather.windDir) * s.weather.wind;
     g.save();
     g.strokeStyle = 'rgba(220,235,245,0.45)';
     g.lineWidth = 1.2;
     g.beginPath();
-    for (let i = 0; i < n; i++) {
-      const d = this.drops[i]!;
-      d.y += dt * (1.6 + d.z) * 0.9;
-      d.x += dt * wx * 0.3 * d.z;
-      if (d.y > 1) {
-        d.y -= 1;
-        d.x = Math.random();
+    const d = this.drops;
+    for (let i = 0; i < n * 3; i += 3) {
+      const z = d[i + 2]!;
+      let dx = d[i]! + dt * wx * 0.3 * z;
+      let dy = d[i + 1]! + dt * (1.6 + z) * 0.9;
+      if (dy > 1) {
+        dy -= 1;
+        dx = Math.random();
       }
-      if (d.x > 1) d.x -= 1;
-      if (d.x < 0) d.x += 1;
-      const x = d.x * w;
-      const y = d.y * h;
+      if (dx > 1) dx -= 1;
+      if (dx < 0) dx += 1;
+      d[i] = dx;
+      d[i + 1] = dy;
+      const x = dx * w;
+      const y = dy * h;
       g.moveTo(x, y);
-      g.lineTo(x - wx * 14 * d.z, y - 16 * d.z);
+      g.lineTo(x - wx * 14 * z, y - 16 * z);
     }
     g.stroke();
     g.restore();

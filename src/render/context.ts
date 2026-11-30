@@ -6,7 +6,8 @@ export type Quality = 'high' | 'low';
 
 /** Ressources de rendu partagées entre les couches. */
 export class RenderKit {
-  private patterns = new Map<string, CanvasPattern>();
+  /** Motifs par texture puis par taille (pas de clé texte recomposée à chaque appel). */
+  private patterns = new Map<string, Map<number, CanvasPattern>>();
   private sources = new Map<string, CanvasImageSource>();
 
   constructor(
@@ -34,14 +35,18 @@ export class RenderKit {
 
   /** Motif répétable ; `worldSize` = taille d'une répétition en px du monde. */
   pattern(g: CanvasRenderingContext2D, name: 'tex_ocean' | 'tex_bois' | 'tex_sable' | 'tex_herbe' | 'tex_roche', worldSize: number): CanvasPattern {
-    const key = `${name}@${worldSize}`;
-    let p = this.patterns.get(key);
+    let bySize = this.patterns.get(name);
+    if (!bySize) {
+      bySize = new Map();
+      this.patterns.set(name, bySize);
+    }
+    let p = bySize.get(worldSize);
     if (!p) {
       const src = this.texture(name);
       const w = (src as HTMLImageElement).naturalWidth || (src as HTMLCanvasElement).width;
       p = g.createPattern(src, 'repeat')!;
       p.setTransform(new DOMMatrix().scale(worldSize / w));
-      this.patterns.set(key, p);
+      bySize.set(worldSize, p);
     }
     return p;
   }
