@@ -56,6 +56,8 @@ export class Game {
   /** Intentions humaines sans appui, pour les pas suivants d'une même image (réutilisées). */
   private readonly held: [Intent, Intent] = [idleIntent(), idleIntent()];
   private last = 0;
+  /** Image figée (tests de rendu) : la boucle ne simule ni ne redessine plus rien. */
+  private frozen = false;
   private saveT = 0;
   private saveWarned = false;
   private readonly onFrame = (now: number) => this.frame(now);
@@ -172,7 +174,7 @@ export class Game {
   /** Remise à zéro commune à une nouvelle partie et à une reprise. */
   private enterGame(s: GameState): void {
     this.input.coop = s.coop;
-    this.input.reset();
+    this.input.absorbHeld();
     this.ai = [createMemory('lead'), createMemory('help')];
     this.stepper.reset();
     this.presses.clear();
@@ -206,7 +208,7 @@ export class Game {
     if (!this.state) return;
     this.menus.close();
     this.phase = 'playing';
-    this.input.reset();
+    this.input.absorbHeld();
     this.presses.clear();
     this.last = performance.now();
   }
@@ -252,15 +254,32 @@ export class Game {
     }, 1600);
   }
 
+  /**
+   * Fige l'affichage sur une image reproductible de `s` à l'instant `time` (comparaison d'images
+   * en e2e). La boucle continue de tourner mais ne touche plus au canvas jusqu'à `unfreeze()`.
+   */
+  freezeFrame(s: GameState, time = 0): void {
+    this.frozen = true;
+    this.renderer.still(s, time);
+  }
+
+  unfreeze(): void {
+    this.frozen = false;
+    this.last = performance.now();
+  }
+
   private frame(now: number): void {
     requestAnimationFrame(this.onFrame);
+    if (this.frozen) return;
     const dt = frameDelta(now, this.last);
     this.last = now;
     if (this.governor.sample(dt, this.settings.quality === 'auto' && this.phase === 'playing') && this.renderer.quality === 'high') {
       this.renderer.quality = 'low';
     }
     this.menus.nav.poll();
-    if (this.input.pausePressed() && (this.phase === 'playing' || this.phase === 'paused')) this.togglePause();
+    // La touche pause ne fait qu'ouvrir la pause : la fermer (Échap, P, Start, B) revient au menu (MenuNav),
+    // sinon le même appui fermait puis rouvrait la pause.
+    if (this.input.pausePressed() && this.phase === 'playing') this.togglePause();
     const s = this.state;
     if (this.phase === 'playing' && s) {
       const human = this.input.intents();
@@ -276,7 +295,7 @@ export class Game {
         this.saveT = 0;
         this.save();
       }
-      this.hud.update(s, s.coop);
+      this.hud.update(s, s.coop, this.input.lastDevice);
     }
     if (s && this.phase !== 'menu' && this.phase !== 'loading') {
       this.renderer.render(s, this.phase === 'playing' ? dt : dt * 0.2, this.phase === 'playing' ? this.hints : null);

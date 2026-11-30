@@ -11,6 +11,11 @@ export interface MouseAim {
   held: boolean;
 }
 
+/** Une source est-elle sollicitée (déplacement ou bouton) ? Sert à savoir quel appareil est utilisé. */
+function busy(r: RawState): boolean {
+  return r.move.x !== 0 || r.move.y !== 0 || r.action || r.hook || r.consume || r.build;
+}
+
 /** Nombre maximal de manettes lues (l'API Gamepad en expose quatre). */
 const MAX_PADS = 4;
 
@@ -53,9 +58,11 @@ export class InputManager {
     const n = Math.min(pads.length, MAX_PADS);
     if (!this.coop) {
       if (player === 1) return clearRaw(this.merged[1]);
-      list.push(this.kb.read(soloKeys(), this.kbRaw));
+      if (busy(this.kb.read(soloKeys(), this.kbRaw))) this.lastDevice = 'keyboard';
+      list.push(this.kbRaw);
       for (let i = 0; i < n; i++) list.push(this.pad(i));
-      if (this.touch?.active) list.push(this.touch.read(this.touchRaw));
+      if (this.touch?.active && busy(this.touch.read(this.touchRaw))) this.lastDevice = 'touch';
+      if (this.touch?.active) list.push(this.touchRaw);
       if (this.mouse.held || this.mouse.dir) {
         const m = clearRaw(this.mouseRaw);
         m.aim = this.mouse.held ? this.mouse.dir : null;
@@ -63,10 +70,14 @@ export class InputManager {
         list.push(m);
       }
     } else {
-      list.push(this.kb.read(player === 0 ? P1_KEYS : P2_KEYS, this.kbRaw));
+      if (busy(this.kb.read(player === 0 ? P1_KEYS : P2_KEYS, this.kbRaw))) this.lastDevice = 'keyboard';
+      list.push(this.kbRaw);
       if (n >= 2) list.push(this.pad(player));
       else if (n === 1 && player === 1) list.push(this.pad(0));
-      if (player === 0 && this.touch?.active) list.push(this.touch.read(this.touchRaw));
+      if (player === 0 && this.touch?.active) {
+        if (busy(this.touch.read(this.touchRaw))) this.lastDevice = 'touch';
+        list.push(this.touchRaw);
+      }
     }
     const m = mergeRaw(list, this.merged[player], list.length, this.mergedAim[player]);
     for (let i = 0; i < n; i++) {
@@ -111,5 +122,16 @@ export class InputManager {
 
   reset(): void {
     this.edges.forEach((e) => e.reset());
+  }
+
+  /**
+   * Au sortir d'un menu : ce qui est encore enfoncé (Entrée qui vient de valider « Reprendre »,
+   * Échap ou Start qui vient de fermer la pause) ne compte pas comme un nouvel appui en jeu.
+   */
+  absorbHeld(): void {
+    this.reset();
+    this.intents();
+    // Mémorise l'état actuel des touches pause : celle qui est enfoncée ne compte pas, une autre comptera.
+    this.pausePressed();
   }
 }
