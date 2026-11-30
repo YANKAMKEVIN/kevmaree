@@ -116,6 +116,27 @@ describe('rendu Canvas (faux contexte)', () => {
     expect(w.y).toBeCloseTo(-45);
   });
 
+  it('bande cadrée (téléphone en portrait) : le radeau est centré entre le HUD et l’inventaire', () => {
+    const r = renderer(400, 800);
+    const s = createGame(5, true);
+    r.render(s, 1 / 60, null);
+    const full = r.toScreen(r.cam.x, r.cam.y);
+    expect(full[1]).toBeCloseTo(400);
+    r.setPlayBand(150, 550);
+    r.render(s, 1 / 60, null);
+    expect(r.centerY).toBe(350);
+    expect(r.toScreen(r.cam.x, r.cam.y)[1]).toBeCloseTo(350);
+    expect(r.screenPoint(r.cam.x, r.cam.y).y).toBeCloseTo(350);
+    const [sx, sy] = r.toScreen(80, 60);
+    expect(r.toWorld(sx, sy).y).toBeCloseTo(60);
+    expect(log.bad).toEqual([]);
+    // Bande absurde (trop basse, hors écran, NaN) : tout l'écran.
+    for (const [a, b] of [[300, 340], [-10, 500], [100, 900], [Number.NaN, 500]] as const) {
+      r.setPlayBand(a, b);
+      expect(r.centerY).toBe(400);
+    }
+  });
+
   it('les textures de secours ne sont générées qu’une fois', () => {
     const r = renderer();
     const s = createGame(2, false);

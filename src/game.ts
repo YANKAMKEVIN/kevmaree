@@ -101,7 +101,12 @@ export class Game {
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
-    window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('resize', () => {
+      this.renderer.resize();
+      this.layoutBand();
+    });
+    // Les commandes tactiles apparaissent au premier toucher (écouteur posé avant celui-ci).
+    window.addEventListener('touchstart', () => this.layoutBand(), { once: true, passive: true });
     document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
     attachMouseAim(canvas, this.input, (x, y) => this.renderer.toWorld(x, y), () => this.state);
     this.applySettings(this.settings);
@@ -183,9 +188,24 @@ export class Game {
     this.menus.close();
     this.hud.show(true);
     this.input.touch?.setVisible(true);
+    this.layoutBand();
     this.phase = 'playing';
     this.saveT = 0;
     this.last = performance.now();
+  }
+
+  /**
+   * Téléphone en portrait : la caméra cadre l'action entre la barre du haut et l'inventaire posé
+   * au-dessus des commandes tactiles (sinon, sur un petit écran, l'inventaire cachait le radeau et
+   * les naufragés). Ailleurs, tout l'écran.
+   */
+  private layoutBand(): void {
+    const touch = this.root.querySelector<HTMLElement>('.touch.visible');
+    const shown = !!touch && getComputedStyle(touch).display !== 'none';
+    const portrait = this.renderer.h > this.renderer.w;
+    if (!shown || !portrait) return this.renderer.setPlayBand(0, 0);
+    const b = this.hud.playBand();
+    this.renderer.setPlayBand(b.top, b.bottom);
   }
 
   private save(): void {
@@ -296,6 +316,7 @@ export class Game {
         this.save();
       }
       this.hud.update(s, s.coop, this.input.lastDevice);
+      if (this.hud.takeLayoutChange()) this.layoutBand();
     }
     if (s && this.phase !== 'menu' && this.phase !== 'loading') {
       this.renderer.render(s, this.phase === 'playing' ? dt : dt * 0.2, this.phase === 'playing' ? this.hints : null);

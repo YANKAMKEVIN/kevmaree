@@ -75,6 +75,8 @@ export class Hud {
   private lastBuild = ['', ''];
   private lastTop = '';
   private lastObj = '';
+  /** L'objectif a changé de texte (donc peut-être de hauteur) depuis le dernier `takeLayoutChange`. */
+  private layoutChanged = false;
   /** Dernières valeurs écrites dans le DOM : on n'écrit que ce qui change (pas de style recalculé à chaque image). */
   private barCache = [new Int16Array(3).fill(-1), new Int16Array(3).fill(-1)];
   private cardKey = ['', ''];
@@ -126,6 +128,19 @@ export class Hud {
 
   show(v: boolean): void {
     this.root.classList.toggle('hidden', !v);
+  }
+
+  /** Vrai une fois après chaque changement de texte de l'objectif (la bande libre a pu bouger). */
+  takeLayoutChange(): boolean {
+    const c = this.layoutChanged;
+    this.layoutChanged = false;
+    return c;
+  }
+
+  /** Bande libre entre le haut du HUD (jour, météo, objectif) et l'inventaire, en px CSS (lit la mise en page). */
+  playBand(): { top: number; bottom: number } {
+    const top = Math.max(this.top.getBoundingClientRect().bottom, this.objective.getBoundingClientRect().bottom);
+    return { top, bottom: this.inv.getBoundingClientRect().top };
   }
 
   toast(text: string, kind: 'info' | 'good' | 'warn' = 'info'): void {
@@ -219,6 +234,7 @@ export class Hud {
     if (key !== this.lastObj) {
       this.objective.innerHTML = `<span class="obj-dot"></span><span>${esc(text)}</span>${extra}`;
       this.lastObj = key;
+      this.layoutChanged = true;
       this.objective.style.visibility = text ? '' : 'hidden';
       this.objective.classList.remove('flash');
       void this.objective.offsetWidth;
