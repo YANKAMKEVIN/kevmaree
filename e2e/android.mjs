@@ -17,6 +17,16 @@ const ecran = (nom) => document.querySelector('.screen:not(.leaving)')?.getAttri
 const enJeu = () => window.__kevmaree?.phase === 'playing';
 const position = (page) => page.evaluate(() => ({ ...window.__kevmaree.state.players[0].pos }));
 
+/** Toucher qui change d'écran ; recommencé si l'émulateur lent l'a avalé (écran encore en animation). */
+async function toucherVers(page, sel, libelle, fn, arg) {
+  for (let essai = 1; essai <= 3; essai++) {
+    if (await page.evaluate((s) => !!document.querySelector(s), sel)) await tapOn(page, sel);
+    if (await page.waitForFunction(fn, arg, { timeout: 8000 }).then(() => true, () => false)) return check(true, libelle);
+    console.log(`      essai ${essai} : ${libelle} pas encore là`);
+  }
+  return check(false, libelle);
+}
+
 /** Bouton retour, puis attente de l'état attendu. */
 async function retourVers(page, libelle, fn, arg = null) {
   await back();
@@ -54,20 +64,17 @@ try {
 
   // Réglages et commandes au doigt ; le retour les referme sans quitter l'appli.
   for (const [act, nom] of [['options', 'options'], ['controls', 'controls']]) {
-    await tapOn(page, `.screen-title [data-act=${act}]`);
-    await until(page, `${nom} au toucher`, ecran, 8000, nom);
+    await toucherVers(page, `.screen-title [data-act=${act}]`, `${nom} au toucher`, ecran, nom);
     await retourVers(page, `retour sur « ${nom} » : on revient au titre`, ecran, 'title');
   }
 
   // Nouvelle partie : choix du mode (le retour ramène au titre), puis solo.
-  await tapOn(page, '.screen-title [data-act=new]');
-  await until(page, 'choix du mode', ecran, 8000, 'modes');
+  await toucherVers(page, '.screen-title [data-act=new]', 'choix du mode au toucher', ecran, 'modes');
   await shot('2-modes');
   await retourVers(page, 'retour sur le choix du mode : on revient au titre', ecran, 'title');
-  await tapOn(page, '.screen-title [data-act=new]');
-  await until(page, 'choix du mode', ecran, 8000, 'modes');
-  await tapOn(page, '.screen-modes [data-act=solo]');
-  if (!(await until(page, 'partie en solo lancée', enJeu, 30000))) throw new Error("la partie n'a pas commencé");
+  await toucherVers(page, '.screen-title [data-act=new]', 'choix du mode, de nouveau', ecran, 'modes');
+  await sleep(600);
+  if (!(await toucherVers(page, '.screen-modes:not(.leaving) [data-act=solo]', 'partie en solo lancée', () => window.__kevmaree?.phase === 'playing'))) throw new Error("la partie n'a pas commencé");
   check(await page.evaluate(() => getComputedStyle(document.querySelector('.touch')).display !== 'none' && document.querySelector('.touch').classList.contains('visible')), 'commandes tactiles affichées (joystick et boutons)');
   await sleep(1500);
   await shot('3-partie');
