@@ -1,6 +1,6 @@
 {
   "name": "kevmaree",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Kevmarée : survie coopérative en radeau, météo dynamique et îles à découvrir.",
@@ -18,7 +18,9 @@
     "mobile:sync": "npm run build && node mobile/check-dist.mjs && cap sync android",
     "mobile:icones": "node mobile/icones.mjs",
     "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
-    "mobile:test": "node e2e/android.mjs"
+    "mobile:test": "node e2e/android.mjs",
+    "mobile:ios": "npm run build && node mobile/check-dist.mjs && cap sync ios && node mobile/ios.mjs",
+    "mobile:icones-ios": "node mobile/icones-ios.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",
@@ -38,6 +40,7 @@
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "@fontsource-variable/fraunces": "^5.2.5",
     "@fontsource-variable/nunito": "^5.2.6"
   }
