@@ -276,4 +276,20 @@ export class Renderer {
   resetScene(): void {
     this.particles.clear();
   }
+
+  /**
+   * Image figée et reproductible de `s` à l'instant `time` (comparaisons d'images, captures) :
+   * aucune trace de l'image précédente (particules, sillage du prédateur, cadrage, secousse).
+   * Le hasard visuel passe par Math.random : le fixer avant l'appel rend l'image identique.
+   */
+  still(s: GameState, time: number): void {
+    this.particles.clear();
+    this.trail.clear();
+    this.atmo.scatter();
+    this.cam.reset();
+    this.walk[0] = this.walk[1] = 0;
+    this.shake = 0;
+    this.time = time;
+    this.render(s, 0, null);
+  }
 }
