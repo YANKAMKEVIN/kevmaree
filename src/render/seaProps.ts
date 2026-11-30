@@ -156,30 +156,59 @@ export function drawDebris(k: RenderKit, d: Debris, time: number): void {
 }
 
 /** Corps sinueux du Rôdeur à partir de l'historique de ses positions. */
+const TRAIL_MAX = 22;
+
+/**
+ * Sillage du prédateur : les 22 dernières positions espacées d'au moins 6 px.
+ * Tampon circulaire préalloué : rien n'est alloué à chaque image (avant : un objet par position
+ * et un tableau neuf à chaque image tant que le prédateur était absent).
+ */
 export class PredatorTrail {
-  private pts: { x: number; y: number }[] = [];
+  private readonly xs = new Float64Array(TRAIL_MAX);
+  private readonly ys = new Float64Array(TRAIL_MAX);
+  /** Indice de la position la plus récente. */
+  private head = 0;
+  private count = 0;
+  private readonly tmp = { x: 0, y: 0 };
+
+  get length(): number {
+    return this.count;
+  }
+
+  /** i = 0 : la plus récente ; i = length - 1 : la plus ancienne. Écrit dans `out` (réutilisé). */
+  point(i: number, out: { x: number; y: number }): { x: number; y: number } {
+    const j = (this.head - i + TRAIL_MAX) % TRAIL_MAX;
+    out.x = this.xs[j]!;
+    out.y = this.ys[j]!;
+    return out;
+  }
+
+  clear(): void {
+    this.count = 0;
+  }
 
   update(x: number, y: number, reset: boolean): void {
-    if (reset) this.pts = [];
-    const last = this.pts[0];
-    if (!last || Math.hypot(last.x - x, last.y - y) > 6) {
-      this.pts.unshift({ x, y });
-      if (this.pts.length > 22) this.pts.pop();
-    }
+    if (reset) this.count = 0;
+    if (this.count > 0 && Math.hypot(this.xs[this.head]! - x, this.ys[this.head]! - y) <= 6) return;
+    this.head = (this.head + 1) % TRAIL_MAX;
+    this.xs[this.head] = x;
+    this.ys[this.head] = y;
+    if (this.count < TRAIL_MAX) this.count++;
   }
 
   draw(k: RenderKit, s: GameState, time: number): void {
     const pr = s.predator;
-    if (pr.mode === 'absent' || this.pts.length < 2) return;
+    if (pr.mode === 'absent' || this.count < 2) return;
     const g = k.g;
     const surfaced = pr.mode === 'bite';
     g.save();
     g.globalAlpha = surfaced ? 0.95 : pr.mode === 'flee' ? 0.35 : 0.55;
     // Sillage
     if (Math.random() < 0.3) k.particles.ring(pr.pos.x, pr.pos.y, 18, 'rgba(253,246,227,0.5)', 1);
-    const n = this.pts.length;
+    const n = this.count;
+    const p = this.tmp;
     for (let i = n - 1; i >= 0; i--) {
-      const p = this.pts[i]!;
+      this.point(i, p);
       const w = 18 * (1 - i / n) + 4;
       const wob = Math.sin(time * 6 - i * 0.6) * 2;
       g.fillStyle = surfaced ? (i % 3 === 0 ? '#16324A' : '#1E4460') : '#0A2638';

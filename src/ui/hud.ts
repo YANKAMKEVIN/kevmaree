@@ -7,6 +7,17 @@ import { ITEM_IDS, type GameState, type ItemId } from '../sim/types';
 import { darkness } from '../render/atmosphere';
 import { el, esc, iconUrl } from './dom';
 
+/** Appareil utilisé en dernier : les touches affichées s'y adaptent. */
+export type Device = 'keyboard' | 'pad' | 'touch';
+
+/** Libellés « suivant / poser / fermer » du menu de construction selon l'appareil. */
+export function buildKeyLabels(player: number, device: Device): [string, string, string] {
+  if (device === 'touch' && player === 0) return [t('touch.build'), t('touch.action'), t('touch.eat')];
+  if (device === 'pad') return ['B', 'A', 'Y'];
+  const k = player === 0 ? P1_KEYS : P2_KEYS;
+  return [keyLabel(k.build[0]!), keyLabel(k.action[0]!), keyLabel(k.consume[0]!)];
+}
+
 const ICON: Record<ItemId, string> = {
   bois: 'ico_bois',
   fibre: 'ico_fibre',
@@ -125,7 +136,7 @@ export class Hud {
     setTimeout(() => n.remove(), 3800);
   }
 
-  update(s: GameState, coop: boolean): void {
+  update(s: GameState, coop: boolean, device: Device = 'keyboard'): void {
     for (let i = 0; i < 2; i++) {
       const p = s.players[i]!;
       const c = this.cards[i]!;
@@ -165,7 +176,7 @@ export class Hud {
     }
     this.updateTop(s);
     this.updateObjective(s);
-    s.players.forEach((_p, i) => this.updateBuild(s, i, coop));
+    for (let i = 0; i < 2; i++) this.updateBuild(s, i, coop, device);
   }
 
   private updateTop(s: GameState): void {
@@ -215,7 +226,7 @@ export class Hud {
     }
   }
 
-  private updateBuild(s: GameState, i: number, coop: boolean): void {
+  private updateBuild(s: GameState, i: number, coop: boolean, device: Device): void {
     const p = s.players[i]!;
     const panel = this.buildPanels[i]!;
     if (p.buildSel === null || (p.ai && !coop)) {
@@ -225,11 +236,11 @@ export class Hud {
       }
       return;
     }
-    const keys = i === 0 ? P1_KEYS : P2_KEYS;
-    const key = `${p.buildSel}|${ITEM_IDS.map((k) => s.inv[k]).join(',')}`;
+    const key = `${p.buildSel}|${device}|${ITEM_IDS.map((k) => s.inv[k]).join(',')}`;
     if (key === this.lastBuild[i]) return;
     this.lastBuild[i] = key;
     const r = RECIPES[p.buildSel]!;
+    const [next, place, close] = buildKeyLabels(i, device);
     const cards = RECIPES.map(
       (rr, idx) => `<div class="bp-card ${idx === p.buildSel ? 'sel' : ''} ${canAfford(s.inv, rr.cost) ? '' : 'poor'}">
         <img src="${iconUrl(rr.id === 'plancher' ? 'ico_bois' : `st_${rr.id}`)}" alt="">
@@ -240,7 +251,7 @@ export class Hud {
       <div class="bp-desc">${t(`recipe.${r.id}.desc`)}</div>
       <div class="bp-cost">${costHtml(r.cost, s.inv)}</div>
       <div class="bp-row">${cards}</div>
-      <div class="bp-keys"><kbd>${keyLabel(keys.build[0]!)}</kbd> suivant · <kbd>${keyLabel(keys.action[0]!)}</kbd> poser · <kbd>${keyLabel(keys.consume[0]!)}</kbd> fermer</div>`;
+      <div class="bp-keys"><kbd>${esc(next)}</kbd> ${t('build.keys.next')} · <kbd>${esc(place)}</kbd> ${t('build.keys.place')} · <kbd>${esc(close)}</kbd> ${t('build.keys.close')}</div>`;
     panel.classList.add('open');
 
   }

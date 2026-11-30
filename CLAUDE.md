@@ -32,8 +32,9 @@ Parcours complet dans le navigateur : `/?bot&speed=40&seed=3` (les deux naufrag�
 
 - `tests/unit/` (Vitest, environnement Node) : simulation, IA, sauvegarde, invariants (joueurs au hasard, déterminisme), parcours complet par le bot sur cinq graines, budget de performance, entrées.
 - Rendu, interface et audio sont testés sans navigateur : `render.test.ts` avec un faux contexte Canvas qui refuse toute valeur NaN (`fakeCanvas.ts`), `ui.test.ts` sous happy-dom (`// @vitest-environment happy-dom`), `audio.test.ts` avec un faux WebAudio.
-- `tests/e2e/` (Playwright) : écrans, partie solo et coop, robustesse du stockage, mobile (Pixel 7), parcours complet, captures de référence (`visual*.spec.ts`, images dans `tests/e2e/captures/`). Le canvas vivant est masqué sur les captures : elles comparent l'interface.
-- Helpers : `tests/unit/helpers.ts` (`game(seed)`, `run(s, secondes, intentionA, intentionB)`), `tests/e2e/helpers.ts` (`waitTitle`, `gameState`, `pausedGame`, `SHOT`).
+- `tests/e2e/` (Playwright) : écrans, partie solo et coop, pause et menus au clavier et à la manette simulée (`controls.spec.ts`), robustesse du stockage, mobile (Pixel 7), parcours complet, captures de référence (`visual*.spec.ts`, images dans `tests/e2e/captures/`). Le canvas vivant est masqué sur les captures de l'interface ; le canvas du jeu est comparé à part sur des images figées (`visual.canvas.spec.ts`, `Game.freezeFrame` + `Renderer.still`, Math.random fixé par le test).
+- Pause : seule la touche pause *ouvre* la pause (`Game.frame`) ; la fermer (Échap, P, Start, B) appartient au menu (`MenuNav`), qui garde l'appui pour lui. En sortant d'un menu, `InputManager.absorbHeld()` ignore ce qui est encore enfoncé.
+- Helpers : `tests/unit/helpers.ts` (`game(seed)`, `run(s, secondes, intentionA, intentionB)`), `tests/e2e/helpers.ts` (`waitTitle`, `gameState`, `pausedGame`, `SHOT`, `frozenFrame`, `canvasOnly`, `canvasDigest`).
 
 ## Arborescence
 

@@ -1,3 +1,4 @@
+import { PAUSE_KEYS } from '../input/bindings';
 import { connectedPads, emptyPad, readPad } from '../input/gamepad';
 
 /** Navigation clavier / manette dans un panneau de menu (focus sur les éléments [data-nav]). */
@@ -18,10 +19,12 @@ export class MenuNav {
       else if (['ArrowUp', 'KeyW'].includes(c)) this.move(-1, e);
       else if (['ArrowLeft', 'KeyA'].includes(c)) this.side(-1, e);
       else if (['ArrowRight', 'KeyD'].includes(c)) this.side(1, e);
-      else if (c === 'Escape' && this.onBack) {
+      else if (PAUSE_KEYS.includes(c) && this.onBack) {
         e.preventDefault();
-        e.stopPropagation();
-        this.onBack();
+        // L'appui appartient au menu : le jeu (clavier) ne le voit pas, sinon il rouvrirait aussitôt la pause.
+        e.stopImmediatePropagation();
+        // Une touche maintenue (répétition) ne referme pas aussitôt la pause qu'elle vient d'ouvrir.
+        if (!e.repeat) this.onBack();
       }
     });
   }
@@ -29,6 +32,10 @@ export class MenuNav {
   attach(panel: HTMLElement | null, onBack: (() => void) | null = null): void {
     this.panel = panel;
     this.onBack = onBack;
+    // Ce qui est déjà enfoncé à l'ouverture (Start qui vient d'ouvrir la pause) ne compte pas :
+    // il faut relâcher puis réappuyer.
+    const p = this.prev;
+    p.up = p.down = p.left = p.right = p.ok = p.back = true;
     if (panel) requestAnimationFrame(() => this.items()[0]?.focus({ preventScroll: true }));
   }
 
@@ -46,7 +53,9 @@ export class MenuNav {
     if (!items.length) return;
     e?.preventDefault();
     const i = items.indexOf(document.activeElement as HTMLElement);
-    const n = items[(i + d + items.length) % items.length]!;
+    // Rien de sélectionné : bas mène au premier élément, haut au dernier.
+    const next = i < 0 ? (d > 0 ? 0 : items.length - 1) : (i + d + items.length) % items.length;
+    const n = items[next]!;
     n.focus({ preventScroll: false });
     this.onMove?.();
   }

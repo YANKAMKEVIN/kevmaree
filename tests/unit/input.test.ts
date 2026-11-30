@@ -277,6 +277,62 @@ describe('gestionnaire d’entrées', () => {
     expect(endFrame).toHaveBeenCalled();
   });
 
+  it('dernier appareil utilisé : clavier, manette ou doigt, selon ce qui vient de bouger', () => {
+    const { m, t } = manager(false);
+    let touching = false;
+    m.touch = {
+      active: true,
+      read: (r: RawState) => {
+        r.move.x = touching ? 1 : 0;
+        r.move.y = 0;
+        r.action = r.hook = r.consume = r.build = false;
+        return r;
+      },
+      endFrame: () => undefined,
+    } as never;
+    m.intents();
+    expect(m.lastDevice).toBe('keyboard');
+    touching = true;
+    m.intents();
+    expect(m.lastDevice).toBe('touch');
+    touching = false;
+    m.intents(); // rien ne bouge : l'appareil ne change pas
+    expect(m.lastDevice).toBe('touch');
+    pads = [pad([0])];
+    m.intents();
+    expect(m.lastDevice).toBe('pad');
+    pads = [pad()];
+    key(t, 'keydown', 'KeyR');
+    m.intents();
+    expect(m.lastDevice).toBe('keyboard');
+    key(t, 'keyup', 'KeyR');
+    m.coop = true;
+    touching = true;
+    m.intents();
+    expect(m.lastDevice).toBe('touch');
+    key(t, 'keydown', 'ArrowUp');
+    m.intents();
+    expect(m.lastDevice).toBe('keyboard');
+  });
+
+  it('absorbHeld : en sortant d’un menu, la touche qui l’a fermé ne déclenche rien en jeu', () => {
+    const { m, t } = manager(false);
+    key(t, 'keydown', 'Enter'); // Entrée vient de valider « Reprendre » (et c'est l'action du joueur 2)
+    key(t, 'keydown', 'Escape');
+    m.absorbHeld();
+    expect(m.intents()[0].action).toBe(false);
+    expect(m.pausePressed()).toBe(false);
+    key(t, 'keyup', 'Enter');
+    key(t, 'keyup', 'Escape');
+    m.endFrame();
+    m.intents();
+    expect(m.pausePressed()).toBe(false);
+    key(t, 'keydown', 'Enter');
+    expect(m.intents()[0].action).toBe(true);
+    key(t, 'keydown', 'Escape');
+    expect(m.pausePressed()).toBe(true);
+  });
+
   it('pause : un seul front par appui, au clavier comme à la manette', () => {
     const { m, t } = manager(false);
     key(t, 'keydown', 'Escape');

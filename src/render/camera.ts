@@ -73,6 +73,11 @@ export class Camera {
     this.zoom = lerp(this.zoom, t.zoom, snap ? 1 : 1 - Math.exp(-dt * 2));
   }
 
+  /** Oublie la scène précédente : la prochaine mise à jour cadre net (image figée, changement de partie). */
+  reset(): void {
+    this.lastMode = '';
+  }
+
   /** Rectangle du monde visible (objet réutilisé). */
   view(w: number, h: number): View {
     const hw = w / 2 / this.zoom;

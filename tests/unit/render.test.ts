@@ -176,3 +176,60 @@ describe('particules', () => {
     expect((p as unknown as { pool: { alive: boolean }[] }).pool.some((q) => q.alive)).toBe(false);
   });
 });
+
+describe('sillage du prédateur (tampon circulaire)', () => {
+  it('garde les 22 dernières positions espacées de plus de 6 px, la plus récente en tête', async () => {
+    const { PredatorTrail } = await import('../../src/render/seaProps');
+    const tr = new PredatorTrail();
+    const p = { x: 0, y: 0 };
+    tr.update(0, 0, false);
+    tr.update(3, 0, false); // trop près : ignorée
+    expect(tr.length).toBe(1);
+    for (let i = 1; i <= 30; i++) tr.update(i * 10, 0, false);
+    expect(tr.length).toBe(22);
+    expect(tr.point(0, p).x).toBe(300);
+    expect(tr.point(21, p).x).toBe(90);
+    tr.update(500, 5, true); // prédateur absent : le sillage repart de zéro
+    expect(tr.length).toBe(1);
+    expect(tr.point(0, p)).toEqual({ x: 500, y: 5 });
+    tr.clear();
+    expect(tr.length).toBe(0);
+  });
+});
+
+describe('image figée (comparaisons de rendu)', () => {
+  function seeded(seed: number): () => number {
+    let a = seed;
+    return () => {
+      a = (a * 1103515245 + 12345) % 2147483648;
+      return a / 2147483648;
+    };
+  }
+
+  it('still() dessine la même suite d’appels à chaque fois, quel que soit l’historique', () => {
+    const r = renderer();
+    const s = createGame(77, true);
+    s.weather.kind = s.weather.prev = 'orage';
+    s.dayTime = 0.92;
+    const random = Math.random;
+    r.render(s, 1 / 60, null); // caches (radeau, textures) construits une fois pour toutes
+    try {
+      Math.random = seeded(5);
+      log.calls.clear();
+      r.still(s, 2);
+      const first = JSON.stringify([...log.calls.entries()]);
+      // Historique différent : des images vivantes, des secousses, des particules.
+      for (let i = 0; i < 30; i++) r.render(s, 1 / 60, null);
+      r.shake = 1;
+      r.particles.burst(0, 0, 50, '#fff');
+      log.calls.clear();
+      Math.random = seeded(5);
+      r.still(s, 2);
+      expect(JSON.stringify([...log.calls.entries()])).toBe(first);
+      expect(r.shake).toBe(0);
+    } finally {
+      Math.random = random;
+    }
+    expect(log.bad).toEqual([]);
+  });
+});

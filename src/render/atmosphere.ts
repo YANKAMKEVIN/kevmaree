@@ -33,7 +33,17 @@ export class Atmosphere {
   private light = document.createElement('canvas');
 
   constructor() {
-    for (let i = 0; i < 260; i++) this.drops.push({ x: Math.random(), y: Math.random(), z: 0.5 + Math.random() * 0.5 });
+    for (let i = 0; i < 260; i++) this.drops.push({ x: 0, y: 0, z: 1 });
+    this.scatter();
+  }
+
+  /** Redistribue les gouttes de pluie (sans allocation), à partir de Math.random. */
+  scatter(): void {
+    for (const d of this.drops) {
+      d.x = Math.random();
+      d.y = Math.random();
+      d.z = 0.5 + Math.random() * 0.5;
+    }
   }
 
   /** Voile coloré (heure dorée, assombrissement d'orage). */

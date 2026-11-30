@@ -291,7 +291,12 @@ table.ctl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .inv-cell { width: 31px; height: 31px; }
   .inv-cell .ico { width: 25px; height: 25px; }
   .inv-cell b { font-size: 11px; }
-  .build-panel { bottom: calc(282px + var(--safe-b)); }
+  /* Compact : sans la description, le menu de construction ne cache plus le bas du radeau ni les naufragés. */
+  .build-panel { bottom: calc(282px + var(--safe-b)); padding: 6px 10px; width: min(380px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); }
+  .bp-desc { display: none; }
+  .bp-title { display: inline-block; margin-right: 10px; vertical-align: middle; }
+  .bp-cost { display: inline-flex; margin-bottom: 4px; vertical-align: middle; }
+  .bp-keys { margin-top: 5px; white-space: nowrap; }
 }
 /* Téléphone en paysage : la bande du bas reste libre entre joystick et boutons. */
 @media (max-height: 520px) and (orientation: landscape) {

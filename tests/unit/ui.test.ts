@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n/fr';
 import { runBot } from '../../src/ai/autoplay';
 import { iconUrl, setAvailableIcons, esc, artStyle, hasArt } from '../../src/ui/dom';
-import { costHtml, Hud } from '../../src/ui/hud';
+import { buildKeyLabels, costHtml, Hud } from '../../src/ui/hud';
+import { keyLabel } from '../../src/input/bindings';
 import { Menus, type MenuActions } from '../../src/ui/menus';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../src/ui/settings';
 import { hasStation } from '../../src/sim/raft';
@@ -22,6 +23,8 @@ function click(root: ParentNode, sel: string): void {
 }
 
 let root: HTMLElement;
+/** Menus créés par les tests : leurs écouteurs clavier restent sur window, on les détache à la fin. */
+const opened: Menus[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML = '';
@@ -30,6 +33,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(() => {
+  for (const m of opened.splice(0)) m.close();
   vi.useRealTimers();
 });
 
@@ -38,6 +42,7 @@ describe('menus', () => {
     const a = actions();
     const s = { ...DEFAULT_SETTINGS };
     const m = new Menus(root, a, s);
+    opened.push(m);
     m.hasSave = hasSave;
     return { m, a, s };
   }
@@ -246,6 +251,24 @@ describe('HUD', () => {
     s.players[0].buildSel = null;
     hud.update(s, false);
     expect(p0!.classList.contains('open')).toBe(false);
+  });
+
+  it('menu de construction : les touches affichées suivent l’appareil utilisé', () => {
+    const hud = new Hud(root);
+    const s = createGame(4, true);
+    s.players[0].buildSel = 0;
+    s.players[1].buildSel = 0;
+    const keys = (i: number) => root.querySelectorAll('.build-panel')[i]!.querySelector('.bp-keys')!.textContent!.replace(/\s+/g, ' ').trim();
+    hud.update(s, true);
+    expect(keys(0)).toBe(`R ${t('build.keys.next')} · Espace ${t('build.keys.place')} · ${keyLabel('KeyQ')} ${t('build.keys.close')}`);
+    expect(keys(1)).toContain(t('build.keys.place'));
+    hud.update(s, true, 'pad');
+    expect(keys(0)).toBe(`B ${t('build.keys.next')} · A ${t('build.keys.place')} · Y ${t('build.keys.close')}`);
+    hud.update(s, true, 'touch');
+    expect(keys(0)).toBe(`${t('touch.build')} ${t('build.keys.next')} · ${t('touch.action')} ${t('build.keys.place')} · ${t('touch.eat')} ${t('build.keys.close')}`);
+    // Le doigt ne pilote que Lio : le joueur 2 garde ses touches de clavier.
+    expect(keys(1)).not.toContain(t('touch.build'));
+    expect(buildKeyLabels(1, 'touch')).toEqual(buildKeyLabels(1, 'keyboard'));
   });
 
   it('les messages s’empilent à quatre au plus puis disparaissent', () => {
