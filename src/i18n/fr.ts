@@ -2,9 +2,10 @@
 export const FR = {
   'game.title': 'Kevmarée',
   'game.tagline': 'Survivre à deux. Rallumer le phare.',
-  'game.version': 'Kevmarée v0.1',
+  'game.version': 'Kevmarée v{v}',
 
   'menu.continue': 'Continuer la traversée',
+  'menu.play': 'Jouer',
   'menu.new': 'Nouvelle partie',
   'menu.controls': 'Commandes',
   'menu.options': 'Options',
@@ -19,7 +20,8 @@ export const FR = {
   'menu.paused': 'Pause',
   'menu.overwrite': 'Une traversée est en cours. La remplacer ?',
   'menu.confirm': 'Oui, recommencer',
-  'menu.retry': 'Rejouer',
+  'menu.retry': 'Retenter la traversée',
+  'menu.again': 'Nouvelle traversée',
   'menu.title': 'Écran titre',
 
   'opt.music': 'Musique',
@@ -155,8 +157,6 @@ export const FR = {
   'toast.night': 'La nuit tombe. Le Rôdeur s’enhardit.',
   'toast.storm': 'Tempête ! Éloignez-vous des bords.',
 
-  'end.win.title': 'Le phare brille à nouveau',
-  'end.win.text': 'Son faisceau balaie la mer, et à l’horizon, une voile répond. Lio et Maëlle sont sauvés.',
   'end.lose.title': 'Le radeau dérive seul',
   'lose.both': 'Lio et Maëlle se sont évanouis tous les deux.',
   'lose.downed': 'Personne n’est venu relever le naufragé à temps.',
@@ -167,6 +167,10 @@ export const FR = {
   'end.stats.built': 'Constructions',
   'end.stats.revives': 'Relevés',
   'end.stats.time': 'Durée',
+  'end.stats.fragments': 'Fragments',
+
+  'guide.hook.touch': 'Touchez « Grappin » : il repêche les débris.',
+  'guide.hook.keys': 'Maintenez {key}, puis relâchez : le grappin repêche les débris.',
 
   'controls.title': 'Commandes',
   'controls.p1': 'Lio (joueur 1)',
