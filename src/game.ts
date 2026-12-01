@@ -14,7 +14,8 @@ import { InputManager } from './input/manager';
 import { TouchControls } from './input/touch';
 import { Assets } from './render/assets';
 import { Renderer } from './render/renderer';
-import { defaultStore, SaveManager } from './save/save';
+import { loadProfile, recordWin, saveProfile, type Profile } from './save/profile';
+import { defaultStore, SaveManager, type KVStore } from './save/save';
 import { idleIntent, type Intent } from './sim/intent';
 import { dockableIsland, setTarget } from './sim/islands';
 import { dockAt } from './sim/scenes';
@@ -23,6 +24,7 @@ import type { GameState, IslandKind } from './sim/types';
 import { createGame } from './sim/world';
 import { Hud } from './ui/hud';
 import { setAvailableIcons } from './ui/dom';
+import { GuideOverlay } from './ui/guide';
 import { Menus } from './ui/menus';
 import { loadSettings, saveSettings, type Settings } from './ui/settings';
 
@@ -36,7 +38,11 @@ export class Game {
   readonly renderer: Renderer;
   readonly input = new InputManager();
   readonly audio = new Audio();
-  readonly saves = new SaveManager(defaultStore());
+  readonly store: KVStore = defaultStore();
+  readonly saves = new SaveManager(this.store);
+  /** Profil de l'appareil (premier geste appris, record) : lu et migré une fois au lancement. */
+  readonly profile: Profile = loadProfile(this.store, this.saves.hasSave());
+  readonly guide: GuideOverlay;
   readonly hud: Hud;
   readonly menus: Menus;
   settings: Settings = loadSettings();
@@ -97,6 +103,8 @@ export class Game {
     });
     this.input.touch = new TouchControls(root, () => this.togglePause());
     this.input.touch.setVisible(false);
+    saveProfile(this.store, this.profile);
+    this.guide = new GuideOverlay(root, this.profile, this.store);
     this.input.kb.attach(window);
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock);
@@ -104,6 +112,7 @@ export class Game {
     window.addEventListener('resize', () => {
       this.renderer.resize();
       this.layoutBand();
+      this.guide.place();
     });
     // Les commandes tactiles apparaissent au premier toucher (écouteur posé avant celui-ci).
     window.addEventListener('touchstart', () => this.layoutBand(), { once: true, passive: true });
@@ -267,10 +276,16 @@ export class Game {
     this.phase = 'ended';
     this.saves.clear();
     this.menus.hideArrival();
+    let win = null;
+    if (s.mode === 'won' && !this.botMode) {
+      const record = recordWin(this.profile, s.time);
+      saveProfile(this.store, this.profile);
+      win = { record, best: this.profile.bestWin, wins: this.profile.wins };
+    }
     setTimeout(() => {
       this.hud.show(false);
       this.input.touch?.setVisible(false);
-      this.menus.end(s);
+      this.menus.end(s, win);
     }, 1600);
   }
 
@@ -318,6 +333,7 @@ export class Game {
       this.hud.update(s, s.coop, this.input.lastDevice);
       if (this.hud.takeLayoutChange()) this.layoutBand();
     }
+    this.guide.frame(s, this.phase === 'playing' && !this.botMode, !!this.input.touch?.active);
     if (s && this.phase !== 'menu' && this.phase !== 'loading') {
       this.renderer.render(s, this.phase === 'playing' ? dt : dt * 0.2, this.phase === 'playing' ? this.hints : null);
     } else this.renderTitleBackdrop(dt);

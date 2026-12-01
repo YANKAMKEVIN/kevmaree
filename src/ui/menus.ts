@@ -1,9 +1,11 @@
+import { fmtTime, nextGoal, performanceLine, winTitle, type WinRecord } from '../app/praise';
 import { t } from '../i18n/fr';
 import { keyLabel, P1_KEYS, P2_KEYS, PAUSE_KEYS } from '../input/bindings';
 import { dockableIsland, ISLAND_ORDER, islandById } from '../sim/islands';
 import { hasStation } from '../sim/raft';
 import type { GameState, IslandKind } from '../sim/types';
 import { artStyle, el, esc, hasArt, iconUrl } from './dom';
+import { VERSION } from '../native/version';
 import { MenuNav } from './nav';
 import type { Settings } from './settings';
 
@@ -21,12 +23,6 @@ export interface MenuActions {
 }
 
 const ILLUS: Record<IslandKind, string> = { palmes: 'ile_palmes', recifs: 'ile_recifs', braise: 'ile_volcan', phare: 'phare' };
-
-function fmtTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m} min ${String(s).padStart(2, '0')}`;
-}
 
 /** Écrans plein cadre : titre, choix du mode, pause, options, commandes, carte, fin. */
 export class Menus {
@@ -100,14 +96,20 @@ export class Menus {
          <h1 class="logo"><span class="logo-k">Kev</span><span class="logo-m">marée</span></h1>
          <p class="tagline">${t('game.tagline')}</p>
          <div class="menu-col">
-           ${this.hasSave ? `<button class="btn primary" data-nav data-act="continue">${t('menu.continue')}</button>` : ''}
-           <button class="btn ${this.hasSave ? '' : 'primary'}" data-nav data-act="new">${t('menu.new')}</button>
-           <button class="btn" data-nav data-act="controls">${t('menu.controls')}</button>
-           <button class="btn" data-nav data-act="options">${t('menu.options')}</button>
-           <button class="btn ghost" data-nav data-act="credits">${t('menu.credits')}</button>
+           ${
+             this.hasSave
+               ? `<button class="btn primary big" data-nav data-act="continue">${t('menu.continue')}</button>`
+               : `<button class="btn primary big" data-nav data-act="new">${t('menu.play')}</button>`
+           }
+           <div class="menu-sub">
+             ${this.hasSave ? `<button class="btn ghost" data-nav data-act="new">${t('menu.new')}</button>` : ''}
+             <button class="btn ghost" data-nav data-act="controls">${t('menu.controls')}</button>
+             <button class="btn ghost" data-nav data-act="options">${t('menu.options')}</button>
+             <button class="btn ghost" data-nav data-act="credits">${t('menu.credits')}</button>
+           </div>
          </div>
        </div>
-       <div class="version">${t('game.version')}</div>`,
+       <div class="version">${t('game.version', { v: VERSION })}</div>`,
       { cls: 'title' },
     );
     this.root.classList.add('title-mode');
@@ -301,9 +303,14 @@ export class Menus {
     this.bind(p, '[data-act=close]', () => this.a.closeMap());
   }
 
-  end(s: GameState): void {
+  /**
+   * Fin de traversée. Victoire : titre qui varie, phrase qui nomme la performance, bilan, puis la
+   * prochaine récompense en dernier. Échec : court, dit pourquoi, se relance en un toucher.
+   * Les éléments arrivent en file toutes les 300 ms (`--i`).
+   */
+  end(s: GameState, win: WinRecord | null = null): void {
     const won = s.mode === 'won';
-    const stats = [
+    const all: [string, string | number][] = [
       ['end.stats.days', s.day],
       ['end.stats.time', fmtTime(s.time)],
       ['end.stats.hooked', s.stats.hooked],
@@ -311,16 +318,17 @@ export class Menus {
       ['end.stats.repelled', s.stats.repelled],
       ['end.stats.built', s.stats.built],
       ['end.stats.revives', s.stats.revives],
-    ]
-      .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${t(k as string)}</span></div>`)
-      .join('');
+    ];
+    const shown: [string, string | number][] = won ? all : [all[0]!, all[1]!, ['end.stats.fragments', `${s.fragments.length}/3`]];
+    const stats = shown.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${t(k)}</span></div>`).join('');
     const p = this.show(
       'end',
       `<div class="end-art ${hasArt(won ? 'fin' : 'naufrage') ? '' : 'live'}"${artStyle(won ? 'fin' : 'naufrage')}></div><div class="end-shade ${won ? 'won' : 'lost'}"></div>
-       <div class="end-box"><h1>${t(won ? 'end.win.title' : 'end.lose.title')}</h1>
-         <p>${won ? t('end.win.text') : t(s.loseReason ?? 'lose.both')}</p>
-         <div class="stats">${stats}</div>
-         <div class="menu-row"><button class="btn primary" data-nav data-act="retry">${t('menu.retry')}</button>
+       <div class="end-box ${won ? 'won' : 'lost'}"><h1 style="--i:0">${esc(won ? winTitle(s, win?.wins) : t('end.lose.title'))}</h1>
+         <p class="end-line" style="--i:1">${esc(performanceLine(s))}</p>
+         <div class="stats" style="--i:2">${stats}</div>
+         <p class="end-next" style="--i:4">${esc(nextGoal(s, win))}</p>
+         <div class="menu-row" style="--i:3"><button class="btn primary" data-nav data-act="retry">${t(won ? 'menu.again' : 'menu.retry')}</button>
          <button class="btn ghost" data-nav data-act="title">${t('menu.title')}</button></div></div>`,
       { cls: 'title' },
     );
