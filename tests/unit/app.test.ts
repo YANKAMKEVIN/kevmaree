@@ -240,6 +240,19 @@ describe('tampon d’appuis (écrans 120 Hz)', () => {
     b.apply(f3);
     expect(f3[0].action).toBe(false);
   });
+  it('un tapotement bref sur le grappin, tombé dans une image sans pas, n’est pas perdu', () => {
+    const b = new PressBuffer();
+    const f1: [Intent, Intent] = [{ ...idleIntent(), hook: true }, idleIntent()];
+    b.apply(f1);
+    b.settle(f1, false);
+    const f2: [Intent, Intent] = [idleIntent(), idleIntent()];
+    b.apply(f2);
+    expect(f2[0].hook).toBe(true);
+    b.settle(f2, true);
+    const f3: [Intent, Intent] = [idleIntent(), idleIntent()];
+    b.apply(f3);
+    expect(f3[0].hook).toBe(false);
+  });
   it('clear oublie les appuis gardés', () => {
     const b = new PressBuffer();
     const f: [Intent, Intent] = [{ ...idleIntent(), consume: true }, idleIntent()];
