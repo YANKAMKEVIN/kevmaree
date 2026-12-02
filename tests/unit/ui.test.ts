@@ -47,7 +47,15 @@ describe('menus', () => {
     return { m, a, s };
   }
 
-  it('titre sans sauvegarde : pas de « Continuer », Nouvelle partie mène au choix du mode', () => {
+  it('titre sans sauvegarde : « Jouer » lance tout de suite une partie seul, en un toucher', () => {
+    const { m, a } = menus();
+    m.title();
+    click(root, '[data-act=play]');
+    expect(a.newGame).toHaveBeenCalledWith(false);
+    expect(a.newGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('titre sans sauvegarde : pas de « Continuer », « Seul ou à deux » mène au choix du mode', () => {
     const { m, a } = menus();
     m.title();
     expect(m.name).toBe('title');

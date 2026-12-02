@@ -99,10 +99,10 @@ export class Menus {
            ${
              this.hasSave
                ? `<button class="btn primary big" data-nav data-act="continue">${t('menu.continue')}</button>`
-               : `<button class="btn primary big" data-nav data-act="new">${t('menu.play')}</button>`
+               : `<button class="btn primary big" data-nav data-act="play">${t('menu.play')}</button>`
            }
            <div class="menu-sub">
-             ${this.hasSave ? `<button class="btn ghost" data-nav data-act="new">${t('menu.new')}</button>` : ''}
+             <button class="btn ghost" data-nav data-act="new">${t(this.hasSave ? 'menu.new' : 'menu.modes')}</button>
              <button class="btn ghost" data-nav data-act="controls">${t('menu.controls')}</button>
              <button class="btn ghost" data-nav data-act="options">${t('menu.options')}</button>
              <button class="btn ghost" data-nav data-act="credits">${t('menu.credits')}</button>
@@ -114,6 +114,8 @@ export class Menus {
     );
     this.root.classList.add('title-mode');
     this.bind(p, '[data-act=continue]', () => this.a.continueGame());
+    // Première partie en un toucher : seul ; le jeu à deux reste à un bouton dans le menu.
+    this.bind(p, '[data-act=play]', () => this.a.newGame(false));
     this.bind(p, '[data-act=new]', () => (this.hasSave ? this.confirmNew() : this.modes()));
     this.bind(p, '[data-act=controls]', () => this.controls(() => this.title()));
     this.bind(p, '[data-act=options]', () => this.options(() => this.title()));

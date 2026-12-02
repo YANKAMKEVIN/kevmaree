@@ -101,14 +101,12 @@ async function touch(page: Page, sel: string): Promise<void> {
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 }
 
-test('grille : premier grappin en moins de 10 s, en deux touchers, sans rien d’autre que le joueur', async ({ page }) => {
+test('grille : premier grappin en moins de 10 s, en un toucher, sans rien d’autre que le joueur', async ({ page }) => {
   const errors = trackErrors(page);
   const t0 = Date.now();
   await page.goto('/');
   await settled(page, '.screen-title .btn.primary');
   await touch(page, '.screen-title .btn.primary');
-  await settled(page, '.screen-modes:not(.leaving) [data-act=solo]');
-  await touch(page, '.screen-modes:not(.leaving) [data-act=solo]');
   await expect(page.locator('.guide-hand')).toBeVisible();
   await settled(page, '.tb-hook');
   await touch(page, '.tb-hook');
@@ -119,7 +117,7 @@ test('grille : premier grappin en moins de 10 s, en deux touchers, sans rien d�
   expect(errors).toEqual([]);
 });
 
-test('grille : un gros bouton sous le pouce, deux touchers, main fantôme puis disparue, contrastes et cibles', async ({ page }) => {
+test('grille : un gros bouton sous le pouce, un seul toucher, main fantôme puis disparue, contrastes et cibles', async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto('/');
   await settled(page, '.screen-title .btn.primary');
@@ -148,17 +146,21 @@ test('grille : un gros bouton sous le pouce, deux touchers, main fantôme puis d
   expect(ratio, 'texte blanc sur la couleur d’action').toBeGreaterThanOrEqual(4.5);
   expect(await smallTargets(page, '.screen-title button')).toEqual([]);
 
-  // Au plus deux touchers avant de jouer : « Jouer », puis « Seul, avec Maëlle ».
-  let taps = 0;
-  await touch(page, '.screen-title .btn.primary');
-  taps++;
+  // Le choix « seul ou à deux » reste à portée, discret, et lisible au doigt.
+  await touch(page, '.screen-title [data-act=new]');
   await settled(page, '.screen-modes:not(.leaving) [data-act=solo]');
   expect(await smallTargets(page, '.screen-modes button')).toEqual([]);
   expect(await lowContrast(page, '.screen-modes')).toEqual([]);
-  await touch(page, '.screen-modes:not(.leaving) [data-act=solo]');
+  await touch(page, '.screen-modes:not(.leaving) [data-act=back]');
+  await settled(page, '.screen-title:not(.leaving) .btn.primary');
+
+  // Un seul toucher avant de jouer : « Jouer » lance la partie seul, avec Maëlle.
+  let taps = 0;
+  await touch(page, '.screen-title:not(.leaving) .btn.primary');
   taps++;
   await expect.poll(() => gameState<string>(page, 'g.phase')).toBe('playing');
-  expect(taps).toBeLessThanOrEqual(2);
+  expect(await gameState<boolean>(page, 'g.state.players[1].ai')).toBe(true);
+  expect(taps).toBe(1);
 
   // La main fantôme tapote le bouton Grappin, éclairé ; elle ne prend aucun toucher.
   await expect(page.locator('.guide-hand')).toBeVisible();

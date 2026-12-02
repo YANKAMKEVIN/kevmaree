@@ -68,6 +68,14 @@ describe('régulateur de qualité', () => {
     feed(q, 60, 2);
     expect(feed(q, 30, 2)).toBe(false);
   });
+  it('baisse en quelques secondes réelles même à 3 i/s', () => {
+    const q = new QualityGovernor();
+    // Temps réel entre images (Game.frame passe frameDelta(now, last, 1), pas le dt plafonné à 0,1 s).
+    const dt = frameDelta(1000 / 3, 0, 1);
+    let frames = 0;
+    while (!q.sample(dt, true)) frames++;
+    expect(frames * dt).toBeLessThan(4);
+  });
   it('n’agit pas hors partie (menu, pause)', () => {
     expect(feed(new QualityGovernor(), 20, 10, false)).toBe(false);
   });

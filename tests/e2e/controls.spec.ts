@@ -131,11 +131,8 @@ test.describe('à la manette', () => {
     const errors = trackErrors(page);
     await fakePads(page);
     await waitTitle(page);
-    await expect(page.locator('[data-act=new]')).toBeFocused();
-    await press(page, 0); // A : Nouvelle partie
-    await expect(page.locator('[data-screen=modes]')).toBeVisible();
-    await expect(page.locator('[data-act=solo]')).toBeFocused();
-    await press(page, 0); // A : Solo
+    await expect(page.locator('[data-act=play]')).toBeFocused();
+    await press(page, 0); // A : Jouer (seul, avec Maëlle)
     await expect.poll(() => phase(page)).toBe('playing');
     expect(await gameState<string>(page, 'g.input.lastDevice')).toBe('pad');
     const before = await gameState<{ x: number }>(page, 'g.state.players[0].pos');

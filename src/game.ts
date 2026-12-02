@@ -307,8 +307,11 @@ export class Game {
     requestAnimationFrame(this.onFrame);
     if (this.frozen) return;
     const dt = frameDelta(now, this.last);
+    // Le régulateur compte en temps réel (plafond 1 s pour un retour d'onglet) : avec le dt plafonné
+    // à 0,1 s de la simulation, un téléphone à 3 i/s mettait plus de 10 s à passer en qualité basse.
+    const real = frameDelta(now, this.last, 1);
     this.last = now;
-    if (this.governor.sample(dt, this.settings.quality === 'auto' && this.phase === 'playing') && this.renderer.quality === 'high') {
+    if (this.governor.sample(real, this.settings.quality === 'auto' && this.phase === 'playing') && this.renderer.quality === 'high') {
       this.renderer.quality = 'low';
     }
     this.menus.nav.poll();

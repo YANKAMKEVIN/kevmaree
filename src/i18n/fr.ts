@@ -7,6 +7,7 @@ export const FR = {
   'menu.continue': 'Continuer la traversée',
   'menu.play': 'Jouer',
   'menu.new': 'Nouvelle partie',
+  'menu.modes': 'Seul ou à deux',
   'menu.controls': 'Commandes',
   'menu.options': 'Options',
   'menu.credits': 'Crédits',
