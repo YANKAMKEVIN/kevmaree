@@ -36,9 +36,10 @@ describe('accueil à un seul gros bouton', () => {
     expect(primary).toHaveLength(1);
     expect(primary[0]!.textContent).toBe(t('menu.play'));
     expect(primary[0]!.classList.contains('big')).toBe(true);
-    expect((primary[0] as HTMLElement).dataset.act).toBe('new');
+    expect((primary[0] as HTMLElement).dataset.act).toBe('play');
     const others = [...root.querySelectorAll('.screen-title .menu-sub .btn')];
-    expect(others.map((b) => (b as HTMLElement).dataset.act)).toEqual(['controls', 'options', 'credits']);
+    expect(others.map((b) => (b as HTMLElement).dataset.act)).toEqual(['new', 'controls', 'options', 'credits']);
+    expect(others[0]!.textContent).toBe(t('menu.modes'));
     expect(others.every((b) => b.classList.contains('ghost'))).toBe(true);
   });
 
