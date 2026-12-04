@@ -5,6 +5,7 @@ import { dockableIsland, ISLAND_ORDER, islandById } from '../sim/islands';
 import { hasStation } from '../sim/raft';
 import type { GameState, IslandKind } from '../sim/types';
 import { artStyle, el, esc, hasArt, iconUrl } from './dom';
+import { enseigne, TITRE_PEINT } from './habillage/pieces';
 import { VERSION } from '../native/version';
 import { MenuNav } from './nav';
 import type { Settings } from './settings';
@@ -81,7 +82,7 @@ export class Menus {
 
   loading(k: number): void {
     if (this.name !== 'loading') {
-      this.show('loading', `<div class="loader"><div class="logo small">${t('game.title')}</div><div class="load-bar"><i></i></div><p>${t('loading')}</p></div>`);
+      this.show('loading', `<div class="loader"><div class="logo small">${TITRE_PEINT}</div><div class="load-bar"><i></i></div><p>${t('loading')}</p></div>`);
     }
     const bar = this.current?.querySelector<HTMLElement>('.load-bar i');
     if (bar) bar.style.transform = `scaleX(${k})`;
@@ -93,8 +94,7 @@ export class Menus {
       `<div class="title-art ${hasArt('titre') ? '' : 'live'}"${artStyle('titre')}></div>
        <div class="title-shade"></div>
        <div class="title-box">
-         <h1 class="logo"><span class="logo-k">Kev</span><span class="logo-m">marée</span></h1>
-         <p class="tagline">${t('game.tagline')}</p>
+         ${enseigne(TITRE_PEINT, t('game.tagline'))}
          <div class="menu-col">
            ${
              this.hasSave

@@ -1,0 +1,29 @@
+/* ---------- Boutons : des planches ----------
+   Planche peinte en orange gilet et saisie par deux tours de corde pour l'action principale,
+   planche blanchie pour le reste, planche nue pour le discret. Jamais de bouton doré arrondi. */
+.btn { position: relative; --teinte: var(--toile); --chant: var(--toile-chant); font-family: var(--ui); font-weight: 900; font-size: 17px; letter-spacing: 0.02em; min-height: 48px; padding: 11px 26px; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; outline: none; -webkit-tap-highlight-color: transparent; }
+.btn:hover, .btn:focus { transform: translateY(-2px) rotate(-0.4deg); box-shadow: 0 5px 0 var(--chant), var(--ombre), 0 0 0 3px var(--encre), 0 0 0 6px var(--gilet); }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--chant); }
+.btn.primary { --teinte: var(--gilet); --chant: var(--gilet-chant); --clou-t: 0px; padding-left: 40px; padding-right: 40px; }
+/* Les deux tours de corde qui saisissent la planche principale. */
+.btn.primary::before, .btn.primary::after { content: ''; position: absolute; top: -3px; bottom: -6px; width: 11px; border-radius: 4px; background: var(--corde-v); box-shadow: 1px 1px 2px rgba(6, 18, 28, 0.5); }
+.btn.primary::before { left: 14px; }
+.btn.primary::after { right: 14px; }
+.btn.primary:hover, .btn.primary:focus { box-shadow: 0 5px 0 var(--chant), var(--ombre), 0 0 0 3px var(--encre), 0 0 0 6px var(--toile); }
+/* La grande planche de l'accueil : au moins 240 × 52, lettres de 22 px à l'encre. */
+.btn.big { min-height: 62px; font-size: 22px; padding-top: 12px; padding-bottom: 12px; }
+.btn.ghost { --teinte: var(--bois-clair); --chant: var(--bois-chant); font-weight: 800; }
+.btn.small { font-size: 13px; min-height: 0; padding: 7px 18px; }
+
+/* Interrupteur des réglages : une planchette blanchie. */
+.pill { --teinte: var(--toile); --chant: var(--toile-chant); font-family: var(--ui); font-weight: 900; font-size: 15px; padding: 8px 22px; min-width: 124px; min-height: 40px; cursor: pointer; outline: none; }
+.pill:focus, .pill:hover { box-shadow: 0 3px 0 var(--chant), 0 0 0 3px var(--encre), 0 0 0 6px var(--gilet); }
+
+/* Au doigt : toute cible fait au moins 48 px de haut. */
+@media (pointer: coarse) {
+  .pill, .btn.small { min-height: 48px; }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .btn { font-size: 15px; padding: 10px 22px; }
+  .btn.primary { padding-left: 36px; padding-right: 36px; }
+}

@@ -1,0 +1,63 @@
+/* ---------- Fin de traversée : un panneau cloué en bas de l'image, son titre peint sur une planche goudronnée ---------- */
+.end-shade { position: absolute; inset: 0; }
+.end-shade.won { background: linear-gradient(0deg, rgba(21, 42, 59, 0.75), rgba(21, 42, 59, 0.1) 70%); }
+.end-shade.lost { background: linear-gradient(0deg, rgba(12, 24, 36, 0.85), rgba(12, 24, 36, 0.35)); }
+.end-box { position: relative; align-self: end; justify-self: center; text-align: center; width: min(720px, calc(100vw - 28px)); padding: 0 26px 22px; margin: 44px 0 calc(26px + var(--safe-b)); animation: rise 0.9s cubic-bezier(.2, .9, .3, 1); }
+/* Les éléments arrivent en file, toutes les 300 ms. */
+.end-box > * { animation: endin 0.45s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--i, 0) * 0.3s); }
+@keyframes endin { from { opacity: 0; transform: translateY(18px) scale(0.96); } }
+.end-box h1 { --teinte: var(--coque); --chant: #0c1824; --clou: #9aa3ab; --clou-x: 12px; display: inline-block; max-width: 100%; font-family: var(--titre); font-weight: 400; font-size: clamp(27px, 5.4vw, 50px); line-height: 1.12; color: var(--gilet); margin: -30px 0 14px; padding: 10px 34px 12px; transform: rotate(-1.2deg); text-shadow: 0 2px 0 rgba(4, 12, 20, 0.6); }
+.end-box.lost h1 { color: var(--toile); }
+.end-box .end-line { font-size: 17px; font-weight: 800; margin: 0 0 16px; }
+/* Bilan : des étiquettes de toile cousues. */
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.stat { padding: 9px 14px 8px; min-width: 100px; box-shadow: 0 2px 0 var(--toile-chant); }
+.stat b { display: block; font-weight: 900; font-size: 24px; line-height: 1.1; color: var(--encre); }
+.stat span { display: block; font-size: 12px; font-weight: 800; line-height: 1.2; }
+/* Prochain cap : une planchette peinte gilet. */
+.end-box .end-next { --teinte: var(--gilet); --chant: var(--gilet-chant); display: inline-block; margin: 18px 0 0; padding: 9px 30px; font-size: 16px; font-weight: 900; transform: rotate(0.6deg); box-shadow: 0 3px 0 var(--chant); }
+.end-box .end-next::before { content: '★ '; }
+.end-box.lost .end-next::before { content: '➜ '; }
+.end-box .menu-row { margin-top: 18px; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .end-box { padding: 0 20px 18px; --pas: 52px; }
+  /* Étiquettes couchées, deux par rangée : le chiffre à gauche, son nom à droite. */
+  .end-box .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .end-box .stat { min-width: 0; min-height: 44px; padding: 7px 12px; display: flex; align-items: center; gap: 8px; text-align: left; }
+  .end-box .stat:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
+  .end-box .stat b { font-size: 18px; }
+  .end-box .end-line { font-size: 15px; }
+}
+/* Écran trop bas pour tout le bilan : le panneau défile de lui-même, les boutons restent atteignables. */
+@media (max-height: 640px) {
+  .end-box { max-height: calc(100% - 20px - var(--safe-t) - var(--safe-b)); overflow-y: auto; margin-top: 10px; margin-bottom: calc(10px + var(--safe-b)); }
+  .end-box h1 { margin-top: 12px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .end-box { margin-bottom: calc(12px + var(--safe-b)); padding-bottom: 14px; }
+  .end-box h1 { font-size: 26px; margin-bottom: 8px; padding: 6px 30px 8px; }
+  .end-box .end-line { font-size: 14px; margin-bottom: 8px; }
+  .stat { padding: 5px 10px 4px; min-width: 76px; }
+  .stat b { font-size: 18px; }
+  .end-box .end-next { margin-top: 10px; padding: 6px 26px; font-size: 14px; }
+  .end-box .menu-row { margin-top: 10px; }
+}
+
+/* ---------- Arrivée sur une île : une vue clouée sur sa planche ---------- */
+.arrival { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -20px) rotate(-0.8deg); display: flex; align-items: center; gap: 0; opacity: 0; pointer-events: none; z-index: 6; transition: opacity 0.6s, transform 0.6s; }
+.arrival.show { opacity: 1; transform: translate(-50%, 0) rotate(-0.8deg); }
+.arr-art { width: 220px; height: 140px; background: var(--mer) center/cover; border: 5px solid var(--toile); border-radius: 2px; box-shadow: var(--ombre); transform: rotate(-1.5deg); margin-right: -14px; z-index: 1; }
+.arr-text { padding: 14px 26px 14px 32px; height: 124px; display: flex; flex-direction: column; justify-content: center; max-width: 340px; }
+.arr-text small { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 900; color: var(--encre); font-size: 11px; }
+.arr-text h2 { font-family: var(--titre); font-weight: 400; margin: 2px 0 4px; color: var(--encre); font-size: 27px; line-height: 1.1; }
+.arr-text p { margin: 0; font-size: 13.5px; font-weight: 800; }
+@media (max-width: 760px), (max-height: 520px) {
+  .arrival { top: 18%; }
+  .arr-art { width: 120px; height: 100px; }
+  .arr-text { height: 92px; padding: 8px 20px 8px 26px; }
+  .arr-text h2 { font-size: 20px; }
+  .arr-text p { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .end-box > * { animation-delay: 0s; }
+}

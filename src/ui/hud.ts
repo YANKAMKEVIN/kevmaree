@@ -6,6 +6,7 @@ import { hasStation } from '../sim/raft';
 import { ITEM_IDS, type GameState, type ItemId } from '../sim/types';
 import { darkness } from '../render/atmosphere';
 import { el, esc, iconUrl } from './dom';
+import { cordeTransform, type Amarrage } from './habillage/pieces';
 
 /** Appareil utilisé en dernier : les touches affichées s'y adaptent. */
 export type Device = 'keyboard' | 'pad' | 'touch';
@@ -48,12 +49,15 @@ export function costHtml(cost: Partial<Record<ItemId, number>>, inv: Record<Item
     .join('');
 }
 
-/** Écrit la largeur d'une jauge seulement si elle a bougé d'au moins 0,5 %. */
-function setBar(bar: HTMLElement, cache: Int16Array, i: number, value: number): void {
+/** Les cordes de Lio sont nouées à gauche, celles de Maëlle à droite. */
+const AMARRAGE: readonly Amarrage[] = ['gauche', 'droite'];
+
+/** Écrit la longueur d'une jauge (une corde) seulement si elle a bougé d'au moins 0,5 %. */
+function setBar(bar: HTMLElement, cache: Int16Array, i: number, value: number, amarrage: Amarrage): void {
   const q = Math.round(value * 2);
   if (cache[i] === q) return;
   cache[i] = q;
-  bar.style.transform = `scaleX(${q / 200})`;
+  bar.style.transform = cordeTransform(q, amarrage);
 }
 
 interface Card {
@@ -156,9 +160,10 @@ export class Hud {
       const p = s.players[i]!;
       const c = this.cards[i]!;
       const cache = this.barCache[i]!;
-      setBar(c.bars.health, cache, 0, Math.max(0, p.health));
-      setBar(c.bars.hunger, cache, 1, p.hunger);
-      setBar(c.bars.thirst, cache, 2, p.thirst);
+      const side = AMARRAGE[i]!;
+      setBar(c.bars.health, cache, 0, Math.max(0, p.health), side);
+      setBar(c.bars.hunger, cache, 1, p.hunger, side);
+      setBar(c.bars.thirst, cache, 2, p.thirst, side);
       const down = p.state === 'down';
       const low = p.hunger < 25 || p.thirst < 25 || p.health < 30;
       const badge = !coop && i === 1 ? t('player.ai') : '';
