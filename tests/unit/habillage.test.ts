@@ -69,6 +69,13 @@ describe('identité « Bois flotté et cordages »', () => {
     expect(rule('.card h2')).toContain('var(--titre)');
   });
 
+  it('le parcours Android vérifie les polices de l’habillage, pas celles d’avant', () => {
+    const premiere = (jeton: string): string => new RegExp(`--${jeton}: '([^']+)'`).exec(css)![1]!;
+    const liste = /const POLICES = \[(.+)\];/.exec(readFileSync(join('e2e', 'android.mjs'), 'utf8'))![1]!;
+    const verifiees = [...liste.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+    expect(verifiees).toEqual([premiere('titre'), premiere('ui')]);
+  });
+
   it('toutes les feuilles sont chargées par `src/styles.css`', () => {
     const index = readFileSync(join('src', 'styles.css'), 'utf8');
     for (const f of sheets) expect(index, f).toContain(`@import './ui/habillage/${f}';`);
