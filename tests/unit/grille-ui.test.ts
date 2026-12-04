@@ -29,7 +29,7 @@ function menus(): Menus {
 }
 
 describe('accueil à un seul gros bouton', () => {
-  it('nouveau joueur : « Jouer » est le seul bouton d’action, le reste est discret', () => {
+  it('nouveau joueur : « Larguer les amarres » est le seul bouton d’action, le reste est discret', () => {
     const m = menus();
     m.title();
     const primary = root.querySelectorAll('.screen-title .btn.primary');
