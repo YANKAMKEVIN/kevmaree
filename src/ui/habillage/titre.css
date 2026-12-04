@@ -1,0 +1,86 @@
+/* ---------- Accueil : une enseigne de planches goudronnées pendue à deux amarres ----------
+   Le titre est peint dessus (peinture fraîche qui coule), la devise pend à une planchette, et
+   l'enseigne tangue doucement au bout de ses cordes : c'est le mouvement signature du jeu. */
+.screen-title, .screen-end { place-items: stretch; padding: 0; overflow: hidden; }
+.title-art, .end-art { position: absolute; inset: -4%; background: var(--mer) center/cover no-repeat; animation: kenburns 40s ease-in-out infinite alternate; }
+.title-art.live, .end-art.live { background: transparent; animation: none; }
+@keyframes kenburns { to { transform: scale(1.08) translate(-1.5%, -1%); } }
+.title-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(21, 42, 59, 0.5) 0%, rgba(21, 42, 59, 0.18) 42%, transparent 70%), linear-gradient(0deg, rgba(21, 42, 59, 0.45), transparent 40%); }
+.title-box { position: relative; align-self: center; margin-left: max(6vw, calc(28px + var(--safe-l))); width: min(430px, 86vw); animation: rise 0.9s cubic-bezier(.2, .9, .3, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(-28px); } }
+
+.enseigne { position: relative; transform-origin: 50% -46vh; animation: tangue 6.5s ease-in-out infinite alternate; will-change: transform; }
+@keyframes tangue { from { transform: rotate(-0.9deg); } to { transform: rotate(0.9deg); } }
+/* Les amarres montent jusqu'au-dessus de l'écran ; un nœud les arrête sous la première planche. */
+.amarre { position: absolute; bottom: calc(100% - 16px); width: 7px; height: 110vh; border-radius: 3px; background: var(--corde-v); box-shadow: 1px 0 2px rgba(6, 18, 28, 0.45); z-index: 1; }
+.amarre.g { left: 30px; }
+.amarre.d { right: 30px; }
+.amarre::after { content: ''; position: absolute; left: -4px; bottom: -7px; width: 15px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #e6d7a8, var(--chanvre) 55%, #86733f); box-shadow: 0 2px 2px rgba(6, 18, 28, 0.5); }
+/* Fond réel du titre (caché sous les planches) : c'est lui que lisent les mesures de contraste. */
+.enseigne-bois { position: relative; padding: 30px 20px 22px; text-align: center; background: linear-gradient(var(--coque), var(--coque)) center / calc(100% - 44px) calc(100% - 14px) no-repeat; }
+.enseigne-bois .pl { position: absolute; height: 34.5%; --teinte: var(--coque); --chant: #0c1824; --clou: #9aa3ab; --clou-x: 14px; }
+.enseigne-bois .pl:nth-child(1) { top: 0; left: -7px; right: 9px; transform: rotate(-0.5deg); }
+.enseigne-bois .pl:nth-child(2) { top: 33%; left: 6px; right: -8px; --fil: 200px 60px; }
+.enseigne-bois .pl:nth-child(3) { top: 66%; left: -3px; right: 3px; transform: rotate(0.4deg); --fil: 90px 150px; }
+.logo { position: relative; font-family: var(--titre); font-weight: 400; font-size: clamp(50px, 6.2vw, 80px); line-height: 1.05; margin: 0; color: var(--toile); letter-spacing: 0.01em; text-shadow: 0 2px 0 rgba(4, 12, 20, 0.6); white-space: nowrap; }
+.logo-k { color: var(--gilet); }
+.logo.small { font-size: 44px; }
+/* La devise : une planchette nue pendue à l'enseigne par deux bouts de ficelle. */
+.tagline { position: relative; width: fit-content; margin: 20px auto 0; padding: 8px 26px; font-weight: 900; font-size: 14px; white-space: nowrap; text-align: center; letter-spacing: 0.01em; transform: rotate(0.8deg); }
+.tagline::before, .tagline::after { content: ''; position: absolute; bottom: calc(100% - 6px); width: 4px; height: 30px; border-radius: 2px; background: var(--corde-v); }
+.tagline::before { left: 20px; }
+.tagline::after { right: 20px; }
+
+.title-box .menu-col { margin-top: 34px; gap: 14px; }
+/* Sous la grande planche, quatre planchettes clouées de travers. */
+.title-box .menu-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.menu-sub .btn { min-height: 48px; font-size: 15px; padding: 8px 20px; --teinte: var(--bois); }
+.menu-sub .btn:nth-child(odd) { transform: rotate(-0.6deg); }
+.menu-sub .btn:nth-child(even) { transform: rotate(0.5deg); }
+.menu-sub .btn:hover, .menu-sub .btn:focus { transform: translateY(-2px); }
+.version { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); color: var(--toile); opacity: 0.8; font-size: 12px; font-weight: 800; pointer-events: none; text-shadow: 0 1px 2px rgba(6, 18, 28, 0.8); }
+
+/* Chargement : la corde se déroule sous le titre. */
+.loader { --teinte: var(--coque); --chant: #0c1824; --clou: #9aa3ab; text-align: center; color: var(--toile); padding: 26px 40px 20px; }
+.load-bar { width: 220px; height: 9px; border-radius: 4px; background: rgba(237, 230, 214, 0.18); margin: 18px auto 10px; overflow: hidden; }
+.load-bar i { display: block; height: 100%; background: var(--corde-h); transform-origin: left; transform: scaleX(0); transition: transform 0.2s; }
+.loader p { font-weight: 800; margin: 0; }
+
+/* Téléphone debout : l'enseigne pend en haut, la grande planche est sous le pouce (centre à 75 % de la hauteur). */
+@media (orientation: portrait) and (max-width: 760px) {
+  .screen-title .title-shade { background: linear-gradient(180deg, rgba(21, 42, 59, 0.35) 0%, transparent 40%, rgba(21, 42, 59, 0.2) 60%, rgba(21, 42, 59, 0.7) 100%); }
+  .title-box { position: absolute; inset: 0; margin: 0; width: auto; align-self: stretch; }
+  .enseigne { width: min(340px, calc(100vw - 44px)); margin: calc(9vh + var(--safe-t)) auto 0; }
+  .logo { font-size: clamp(44px, 14.6vw, 60px); }
+  .title-box .menu-col { position: absolute; left: 50%; top: 75%; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); margin: 0; gap: 0; }
+  .title-box .btn.big { margin-top: -31px; }
+  .title-box .menu-sub { margin-top: 16px; gap: 9px 10px; }
+  .menu-sub .btn { padding: 8px 14px; }
+  .version { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(6px + var(--safe-b)); white-space: nowrap; }
+}
+/* Petit téléphone debout : tout remonte d'un cran, la version passe dans le coin du haut. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .enseigne { margin-top: calc(6vh + var(--safe-t)); }
+  .title-box .menu-col { top: 72.5%; }
+  .title-box .menu-sub { margin-top: 12px; gap: 7px 10px; }
+  .version { left: auto; right: calc(8px + var(--safe-r)); bottom: auto; top: calc(4px + var(--safe-t)); transform: none; }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  .title-box .btn.big { font-size: 20px; padding-left: 32px; padding-right: 32px; white-space: nowrap; }
+  .title-box .btn.big::before { left: 10px; }
+  .title-box .btn.big::after { right: 10px; }
+  .menu-sub .btn { font-size: 14px; padding: 8px 12px; --clou-x: 4px; }
+  .tagline { font-size: 13px; padding: 7px 22px; }
+}
+/* Téléphone couché : l'enseigne à gauche, les planches à droite. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .title-box { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 320px); gap: 0 max(5vw, 28px); align-items: center; width: auto; margin-left: max(5vw, calc(24px + var(--safe-l))); margin-right: calc(24px + var(--safe-r)); }
+  .logo { font-size: clamp(40px, 6.6vw, 54px); }
+  .enseigne-bois { padding: 22px 16px 16px; }
+  .tagline { font-size: 13px; margin-top: 16px; padding: 6px 24px; }
+  .title-box .menu-col { margin-top: 0; gap: 12px; }
+  .btn.big { min-height: 56px; font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-art, .end-art, .enseigne { animation: none; }
+}

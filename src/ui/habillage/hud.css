@@ -1,0 +1,137 @@
+/* ---------- HUD : du bois flotté, de la corde et de la toile ---------- */
+.hud { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.4s; }
+.hud.hidden { opacity: 0; }
+
+/* Naufragé : son portrait dans une bouée, cloué sur une planche, et ses trois cordes. */
+.pcard { position: absolute; top: calc(12px + var(--safe-t)); display: flex; gap: 10px; align-items: center; padding: 7px 20px 8px 8px; min-width: 232px; --clou-x: 6px; background-position: left -20px center, right var(--clou-x) center, 0 0, var(--fil, 0 0); }
+.pcard.p0 { left: calc(12px + var(--safe-l)); transform: rotate(-0.6deg); }
+.pcard.p1 { right: calc(12px + var(--safe-r)); flex-direction: row-reverse; padding: 7px 8px 8px 20px; transform: rotate(0.6deg); background-position: left var(--clou-x) center, right -20px center, 0 0, var(--fil, 0 0); }
+.pcard.p1 .pc-body { text-align: right; }
+.pc-portrait { width: 58px; height: 58px; border-radius: 50%; flex: none; background: repeating-conic-gradient(from 22.5deg, var(--gilet) 0 45deg, var(--toile) 45deg 90deg); box-shadow: 0 0 0 1.5px var(--encre), 0 3px 4px rgba(6, 18, 28, 0.45); }
+.pcard.p1 .pc-portrait { background: repeating-conic-gradient(from 22.5deg, var(--mer) 0 45deg, var(--toile) 45deg 90deg); }
+.pc-portrait img { display: block; width: 100%; height: 100%; border: 6px solid transparent; border-radius: 50%; object-fit: cover; background: var(--bois-clair); background-clip: content-box; }
+.pc-body { flex: 1; min-width: 0; }
+.pc-name { font-weight: 900; font-size: 16px; line-height: 1; margin-bottom: 5px; color: var(--encre); letter-spacing: 0.02em; }
+.pc-badge:not(:empty) { font-size: 10px; font-weight: 900; background: var(--coque); color: var(--toile); border-radius: 2px; padding: 1px 6px; vertical-align: 2px; letter-spacing: 0.08em; }
+/* Jauge : une corde qui raccourcit. Ce qui manque n'est plus que quelques brins, et le bout s'effiloche. */
+.bar { position: relative; height: 9px; border-radius: 4px; margin: 4px 0; overflow: hidden; background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(21, 42, 59, 0.42) 2px 3px, transparent 3px 4.5px); }
+.bar i { position: absolute; inset: 0; border-radius: 4px; transition: transform 0.25s; box-shadow: inset 0 -3px 2px rgba(6, 18, 28, 0.3), inset 0 2px 1px rgba(255, 255, 255, 0.35); }
+.bar i::after { content: ''; position: absolute; right: -5px; top: 0; bottom: 0; width: 6px; background: repeating-linear-gradient(180deg, currentColor 0 1.5px, transparent 1.5px 3px); }
+.pcard.p1 .bar i::after { right: auto; left: -5px; }
+.bar span { display: none; }
+/* Chaque corde a son tressage, pas seulement sa couleur : santé toronnée, faim nattée en croisillons, soif surliée de bagues. */
+.bar-health i { color: var(--jauge-sante); background: repeating-linear-gradient(118deg, transparent 0 4px, rgba(90, 30, 0, 0.5) 4px 5.5px), var(--jauge-sante); }
+.bar-hunger i { color: var(--jauge-faim); background: repeating-linear-gradient(45deg, transparent 0 3px, rgba(70, 50, 14, 0.5) 3px 4px), repeating-linear-gradient(135deg, transparent 0 3px, rgba(70, 50, 14, 0.5) 3px 4px), var(--jauge-faim); }
+.bar-thirst i { color: var(--jauge-soif); background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(237, 230, 214, 0.75) 7px 9px), var(--jauge-soif); }
+.pcard.low .pc-portrait { animation: alarm 0.9s infinite; }
+.pcard.down { filter: grayscale(0.8); opacity: 0.8; }
+@keyframes alarm { 50% { box-shadow: 0 0 0 1.5px var(--encre), 0 0 0 6px rgba(244, 122, 32, 0.8); } }
+
+/* Jour, météo, fragments : une latte clouée. */
+.hud-top { position: absolute; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 6px 24px 6px 22px; }
+.clock { display: flex; align-items: center; gap: 8px; }
+.dial { width: 38px; height: 38px; border-radius: 50%; position: relative; background: conic-gradient(from 0deg, #0c1824 0 12%, #f47a20 18%, #a9c9d8 24% 68%, #f47a20 74%, #0c1824 80% 100%); border: 3px solid var(--bois-ombre); box-shadow: 0 0 0 1.5px var(--toile); }
+.dial i { position: absolute; width: 10px; height: 10px; border-radius: 50%; left: 50%; top: 50%; margin: -5px; transform: rotate(var(--a)) translate(12px); }
+.dial i.sun { background: #ffd27a; box-shadow: 0 0 6px #ffd27a; }
+.dial i.moon { background: var(--toile); box-shadow: 0 0 6px #fff; }
+.day { font-weight: 900; font-size: 16px; color: var(--encre); text-transform: uppercase; letter-spacing: 0.05em; }
+.weather { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; color: var(--encre); border-left: 2px solid rgba(21, 42, 59, 0.45); padding-left: 12px; }
+.w-ico { font-size: 18px; }
+.wind { display: inline-block; color: var(--encre); transform: rotate(var(--w)) scale(var(--s)); font-size: 15px; }
+.frags { display: flex; gap: 3px; border-left: 2px solid rgba(21, 42, 59, 0.45); padding-left: 10px; }
+.frag { width: 26px; height: 26px; border-radius: 50%; background: rgba(21, 42, 59, 0.28); box-shadow: inset 0 2px 2px rgba(6, 18, 28, 0.45); display: grid; place-items: center; }
+.frag img { width: 24px; height: 24px; opacity: 0.25; filter: grayscale(1); }
+.frag.on { background: radial-gradient(circle, rgba(244, 122, 32, 0.75), rgba(244, 122, 32, 0.15) 75%); }
+.frag.on img { opacity: 1; filter: none; }
+
+/* Cap du moment : un bout de toile cousu, piqué d'un clou gilet. */
+.hud-objective { position: absolute; top: calc(70px + var(--safe-t)); left: 0; right: 0; width: fit-content; margin: 0 auto; padding: 9px 18px; font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 8px; max-width: min(92vw, 560px); }
+.hud-objective.flash { animation: objflash 1.2s ease-out; }
+@keyframes objflash { 0% { transform: scale(1.08) rotate(-1.5deg); } 100% { transform: none; } }
+.obj-dot { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb070, var(--gilet) 55%, var(--gilet-chant)); flex: none; box-shadow: 0 1px 1px rgba(6, 18, 28, 0.6); }
+.offer { display: flex; gap: 4px; margin-left: 4px; }
+
+/* Cale : une latte à casiers. */
+.hud-inv { position: absolute; bottom: calc(12px + var(--safe-b)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px 20px; }
+.inv-cell { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 3px; background: rgba(21, 42, 59, 0.2); box-shadow: inset 0 2px 3px rgba(6, 18, 28, 0.4), 0 1px 0 rgba(255, 255, 255, 0.3); transition: opacity 0.2s; }
+.inv-cell .ico { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(6, 18, 28, 0.35)); }
+.inv-cell b { position: absolute; right: 0; bottom: 0; font-weight: 900; font-size: 13px; line-height: 1.15; color: var(--toile); background: var(--encre); border-radius: 2px; padding: 0 4px; }
+/* Casier vide : l'icône s'efface, le chiffre reste lisible. */
+.inv-cell.zero .ico { opacity: 0.35; filter: grayscale(0.7); }
+.inv-cell.pop { animation: pop 0.35s; }
+@keyframes pop { 40% { transform: scale(1.25); } }
+
+/* Chantier : planche blanchie, liseré peint à la couleur de la bouée du naufragé. */
+.build-panel { --teinte: var(--bois-clair); --clou-t: 0px; position: absolute; bottom: calc(80px + var(--safe-b)); width: min(330px, 46vw); padding: 12px 16px; opacity: 0; transform: translateY(14px); transition: 0.22s; font-weight: 700; }
+.build-panel.p0 { left: calc(12px + var(--safe-l)); border-top: 5px solid var(--gilet); }
+.build-panel.p1 { right: calc(12px + var(--safe-r)); border-top: 5px solid var(--mer); }
+.build-panel.open { opacity: 1; transform: none; }
+.bp-title { font-family: var(--titre); font-size: 21px; line-height: 1.1; color: var(--encre); }
+.bp-desc { font-size: 13px; margin: 3px 0 6px; }
+.bp-cost { display: flex; gap: 8px; margin-bottom: 8px; }
+.cost { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 14px; }
+.cost.miss { color: var(--rouille); text-decoration: line-through; }
+.cost.miss .ico { filter: grayscale(0.6); }
+.bp-row { display: flex; gap: 5px; }
+.bp-card { width: 42px; height: 42px; border-radius: 3px; display: grid; place-items: center; background: rgba(21, 42, 59, 0.16); box-shadow: inset 0 2px 3px rgba(6, 18, 28, 0.35); }
+.bp-card img { width: 34px; height: 34px; object-fit: contain; }
+.bp-card.sel { background: var(--toile); transform: translateY(-3px); box-shadow: 0 0 0 2.5px var(--encre), 0 4px 0 2.5px var(--gilet); }
+.bp-card.poor img { filter: grayscale(1); opacity: 0.5; }
+.bp-keys { font-size: 11.5px; margin-top: 9px; }
+
+/* Messages : des éclats de planche. */
+.toasts { position: absolute; top: calc(112px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; z-index: 6; }
+.toast { --teinte: var(--bois-clair); padding: 7px 26px; font-weight: 900; font-size: 14px; animation: tin 0.35s cubic-bezier(.2, 1.4, .4, 1); transition: opacity 0.5s, transform 0.5s; box-shadow: 0 3px 0 var(--chant), 0 6px 12px rgba(6, 18, 28, 0.35); }
+.toast.good { --teinte: var(--gilet); --chant: var(--gilet-chant); }
+.toast.warn { --teinte: var(--coque); --chant: #0c1824; --clou: #9aa3ab; color: var(--toile); }
+.toast.out { opacity: 0; transform: translateY(-10px); }
+@keyframes tin { from { opacity: 0; transform: translateY(-12px) rotate(-2deg) scale(0.9); } }
+
+@media (max-width: 760px), (max-height: 520px) {
+  .pcard { min-width: 0; padding: 5px 14px 6px 5px; gap: 6px; }
+  .pcard.p1 { padding: 5px 5px 6px 14px; }
+  .pc-portrait { width: 40px; height: 40px; }
+  .pc-portrait img { border-width: 4px; }
+  .pc-name { font-size: 13px; margin-bottom: 2px; }
+  .bar { width: 84px; height: 7px; margin: 3px 0; }
+  .hud-top { top: auto; bottom: calc(66px + var(--safe-b)); gap: 8px; padding: 4px 20px 4px 18px; transform: translateX(-50%) scale(0.85); }
+  .hud-objective { top: calc(60px + var(--safe-t)); font-size: 12px; padding: 7px 14px; }
+  .toasts { top: calc(100px + var(--safe-t)); }
+  .toast { font-size: 12.5px; padding: 5px 22px; }
+  .hud-inv { gap: 2px; padding: 4px 16px; bottom: calc(8px + var(--safe-b)); left: calc(8px + var(--safe-l)); transform: none; max-width: calc(100% - 230px); flex-wrap: wrap; }
+  .inv-cell { width: 34px; height: 34px; }
+  .inv-cell .ico { width: 28px; height: 28px; }
+  .build-panel { bottom: calc(60px + var(--safe-b)); width: min(300px, 60vw); padding: 8px 12px; }
+  .bp-title { font-size: 17px; }
+  .bp-card { width: 32px; height: 32px; }
+  .bp-card img { width: 26px; height: 26px; }
+}
+/* Téléphone debout : naufragés en haut, cale au-dessus des commandes tactiles. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .bar { width: 70px; }
+  .hud-top { top: calc(66px + var(--safe-t)); bottom: auto; transform: translateX(-50%) scale(0.82); }
+  /* Le cap laisse la place du bouton pause, à droite. */
+  .hud-objective { top: calc(114px + var(--safe-t)); max-width: calc(100vw - 148px - var(--safe-l) - var(--safe-r)); }
+  .toasts { top: calc(176px + var(--safe-t)); }
+  .hud-top, .hud-top * { white-space: nowrap; }
+  .hud-inv { left: 50%; transform: translateX(-50%); bottom: calc(236px + var(--safe-b)); max-width: none; flex-wrap: nowrap; padding: 3px 15px; }
+  .inv-cell { width: 31px; height: 31px; }
+  .inv-cell .ico { width: 25px; height: 25px; }
+  .inv-cell b { font-size: 11px; }
+  /* Compact : sans la description, le chantier ne cache plus le bas du radeau ni les naufragés. */
+  .build-panel { bottom: calc(282px + var(--safe-b)); padding: 6px 10px; width: min(380px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); }
+  .bp-desc { display: none; }
+  .bp-title { display: inline-block; margin-right: 10px; vertical-align: middle; }
+  .bp-cost { display: inline-flex; margin-bottom: 4px; vertical-align: middle; }
+  .bp-keys { margin-top: 5px; white-space: nowrap; }
+}
+/* Téléphone couché : la bande du bas reste libre entre le manche et les rondins. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-top { top: calc(8px + var(--safe-t)); bottom: auto; transform: translateX(-50%) scale(0.8); }
+  .hud-objective { top: calc(54px + var(--safe-t)); }
+  .toasts { top: calc(90px + var(--safe-t)); }
+  .hud-inv { left: 50%; transform: translateX(-50%); max-width: none; flex-wrap: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcard.low .pc-portrait { animation: none; box-shadow: 0 0 0 1.5px var(--encre), 0 0 0 5px var(--gilet); }
+}

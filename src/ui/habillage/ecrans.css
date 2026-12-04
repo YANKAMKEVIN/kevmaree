@@ -1,0 +1,89 @@
+/* ---------- Écrans : des panneaux de planches clouées ---------- */
+.screens { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+/* Voile bleu mer sans flou d'arrière-plan : un filtre plein écran coûte cher sur téléphone. */
+.screens.dim { background: radial-gradient(circle at 50% 40%, rgba(21, 42, 59, 0.62), rgba(12, 24, 36, 0.9)); pointer-events: auto; }
+.screen { position: absolute; inset: 0; display: grid; place-items: safe center; pointer-events: auto; animation: sin 0.35s ease-out; padding: 16px; overflow: auto; }
+.screen.leaving { animation: sout 0.25s ease-in forwards; pointer-events: none; }
+@keyframes sin { from { opacity: 0; transform: translateY(-10px) rotate(-0.6deg); } }
+@keyframes sout { to { opacity: 0; } }
+.card { position: relative; padding: 24px 34px 28px; max-width: 94vw; font-weight: 700; }
+.card.narrow { width: 410px; }
+.card.wide { width: 760px; }
+.card p { font-weight: 700; line-height: 1.45; }
+/* Titre peint à même le bois, souligné d'un bout de corde. */
+.card h2 { font-family: var(--titre); font-weight: 400; font-size: 36px; line-height: 1.1; margin: 0 0 16px; color: var(--encre); letter-spacing: 0.01em; }
+.card h2::after { content: ''; display: block; width: 112px; height: 7px; border-radius: 4px 2px 3px 4px; margin-top: 8px; background: var(--corde-h); box-shadow: 0 1px 2px rgba(6, 18, 28, 0.45); }
+.menu-col { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.menu-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+
+/* Seul ou à deux : deux planches blanchies, les portraits dans leurs bouées. */
+.mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+.mode { --teinte: var(--toile); --chant: var(--toile-chant); --clou-x: 10px; text-align: left; font-family: var(--ui); padding: 16px 28px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; outline: none; }
+.mode:nth-child(1) { transform: rotate(-0.5deg); }
+.mode:nth-child(2) { transform: rotate(0.4deg); }
+.mode:hover, .mode:focus { transform: translateY(-3px); box-shadow: 0 5px 0 var(--chant), var(--ombre), 0 0 0 3px var(--encre), 0 0 0 6px var(--gilet); }
+.mode h3 { font-size: 20px; font-weight: 900; margin: 10px 0 4px; color: var(--encre); }
+.mode p { margin: 0; font-size: 14px; font-weight: 700; color: var(--encre); }
+.mode-art { display: flex; height: 96px; align-items: flex-end; }
+.mode-art img { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)); }
+.mode-art img + img { margin-left: -24px; }
+.mode-art img.small { width: 72px; height: 72px; opacity: 0.85; }
+
+/* Réglages : une ligne par planche, curseur en corde avec sa bouée. */
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 900; min-height: 62px; margin: 0; color: var(--encre); }
+.opt:last-of-type { margin-bottom: 14px; }
+.opt input[type=range] { -webkit-appearance: none; appearance: none; width: 170px; height: 34px; margin: 0; background: transparent; outline: none; cursor: pointer; }
+.opt input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--corde-h); box-shadow: 0 1px 2px rgba(6, 18, 28, 0.5); }
+.opt input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--corde-h); box-shadow: 0 1px 2px rgba(6, 18, 28, 0.5); }
+.opt input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; border: 2px solid var(--encre); background: radial-gradient(circle, var(--bois) 0 4px, var(--encre) 4.5px 6px, transparent 6.5px), repeating-conic-gradient(var(--gilet) 0 45deg, var(--toile) 45deg 90deg); box-shadow: 0 2px 3px rgba(6, 18, 28, 0.5); }
+.opt input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--encre); background: radial-gradient(circle, var(--bois) 0 4px, var(--encre) 4.5px 6px, transparent 6.5px), repeating-conic-gradient(var(--gilet) 0 45deg, var(--toile) 45deg 90deg); }
+.opt input[type=range]:focus::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--toile), 0 0 0 6px var(--gilet); }
+.opt input[type=range]:focus::-moz-range-thumb { box-shadow: 0 0 0 3px var(--toile), 0 0 0 6px var(--gilet); }
+
+/* Commandes : tableau peint sur le bois, notes sur un carré de toile. */
+table.ctl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ctl th { text-align: left; font-weight: 900; font-size: 13px; color: var(--encre); padding: 4px 6px; }
+.ctl td { padding: 6px; border-top: 1.5px solid rgba(21, 42, 59, 0.3); font-weight: 800; }
+.ctl kbd { margin-right: 2px; }
+.ctl-extra { font-size: 13px; margin: 12px 0 16px; padding: 10px 16px; }
+.ctl-extra p { margin: 5px 0; line-height: 1.35; }
+.tip { color: var(--rouille); font-weight: 900; }
+
+/* Carte du large : dessinée à l'encre sur la toile, une planchette par île. */
+.map-card { width: 900px; padding-top: 18px; padding-bottom: 20px; }
+.map-card .menu-row { margin-top: 14px; }
+.isl-card .btn { margin-top: auto; }
+.map-card .sub { margin: -6px 0 12px; font-weight: 800; }
+.chart { display: block; width: 100%; height: auto; max-height: 34vh; }
+.m-isl circle { fill: var(--bois-clair); stroke: var(--encre); stroke-width: 2; }
+.m-isl.done circle { fill: var(--bois); stroke-dasharray: 4 3; }
+.m-isl.target circle { stroke: var(--gilet); stroke-width: 4; }
+.m-isl text { font-family: var(--ui); font-weight: 900; font-size: 15px; text-anchor: middle; fill: var(--encre); }
+.m-course { stroke: var(--gilet-chant); stroke-width: 3; stroke-dasharray: 8 6; }
+.m-raft rect { fill: var(--gilet); stroke: var(--encre); stroke-width: 2; }
+.m-wind circle { fill: rgba(255, 255, 255, 0.5); stroke: var(--encre); }
+.m-wind path { stroke: var(--mer); stroke-width: 3; fill: none; stroke-linecap: round; }
+.isl-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+.isl-card { --teinte: var(--bois-clair); --clou-t: 0px; padding: 8px; font-size: 12.5px; font-weight: 700; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 3px 0 var(--chant); }
+.isl-card.target { box-shadow: 0 3px 0 var(--chant), 0 0 0 3px var(--gilet); }
+.isl-card.done .isl-art { opacity: 0.6; }
+.isl-art { height: 68px; border-radius: 2px; background: var(--mer) center/cover; box-shadow: 0 0 0 3px var(--toile); margin: 3px 3px 4px; }
+.isl-card.unknown .isl-art { background: repeating-linear-gradient(45deg, var(--bois) 0 8px, var(--bois-chant) 8px 9.5px); }
+.isl-card h4 { margin: 4px 0 0; font-size: 15px; font-weight: 900; color: var(--encre); }
+.isl-card p { margin: 0; color: var(--encre); }
+.isl-card small { font-weight: 900; color: var(--encre); }
+.tag { align-self: flex-start; background: var(--gilet); color: var(--encre); font-weight: 900; border-radius: 2px; padding: 3px 9px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+@media (max-width: 760px), (max-height: 520px) {
+  .card { padding: 18px 26px 22px; --pas: 52px; }
+  .card h2 { font-size: 28px; margin-bottom: 12px; }
+  .mode-row { grid-template-columns: 1fr; gap: 14px; }
+  .mode-art { height: 64px; }
+  .mode-art img { width: 64px; height: 64px; }
+  .mode-art img.small { width: 50px; height: 50px; }
+  .isl-row { grid-template-columns: repeat(2, 1fr); }
+}
+/* Au doigt : le curseur se prend sur 48 px de haut. */
+@media (pointer: coarse) {
+  .opt input[type=range] { height: 48px; }
+}

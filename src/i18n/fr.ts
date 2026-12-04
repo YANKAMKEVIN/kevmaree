@@ -5,7 +5,7 @@ export const FR = {
   'game.version': 'Kevmarée v{v}',
 
   'menu.continue': 'Continuer la traversée',
-  'menu.play': 'Jouer',
+  'menu.play': 'Larguer les amarres',
   'menu.new': 'Nouvelle partie',
   'menu.modes': 'Seul ou à deux',
   'menu.controls': 'Commandes',

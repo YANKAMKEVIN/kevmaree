@@ -47,7 +47,7 @@ describe('menus', () => {
     return { m, a, s };
   }
 
-  it('titre sans sauvegarde : « Jouer » lance tout de suite une partie seul, en un toucher', () => {
+  it('titre sans sauvegarde : « Larguer les amarres » lance tout de suite une partie seul, en un toucher', () => {
     const { m, a } = menus();
     m.title();
     click(root, '[data-act=play]');
@@ -229,7 +229,7 @@ describe('HUD', () => {
     expect(top.innerHTML).toBe(topHtml);
     s.players[0].health = 10;
     hud.update(s, true);
-    expect(set).toHaveBeenCalledWith('transform', 'scaleX(0.1)');
+    expect(set).toHaveBeenCalledWith('transform', 'translateX(-90%)');
     expect(root.querySelector('.pcard.p0')!.classList.contains('low')).toBe(true);
   });
 

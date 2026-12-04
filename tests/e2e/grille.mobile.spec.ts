@@ -5,6 +5,7 @@ import { gameState, trackErrors } from './helpers';
  * Grille du top 10 mobile, mesurée sur Pixel 7 debout : un seul gros bouton d'accueil sous le
  * pouce, au plus deux touchers avant de jouer, premier lancer de grappin guidé par une main
  * fantôme et fait en moins de 10 s, textes lisibles (4,5:1) et cibles d'au moins 44 px.
+ * Le bouton d'accueil est une planche peinte en orange gilet : « Larguer les amarres ».
  * La CI est plus lente que la machine locale : on attend toujours la fin des animations d'entrée
  * (écran stable, boutons visibles et immobiles) avant de mesurer ou de toucher.
  */
@@ -135,15 +136,17 @@ test('grille : un gros bouton sous le pouce, un seul toucher, main fantôme puis
   expect(others.length).toBeGreaterThan(0);
   expect(others.every(Boolean), 'les autres boutons de l’accueil sont discrets').toBe(true);
   expect(await lowContrast(page, '.screen-title')).toEqual([]);
-  // Texte blanc du bouton sur la couleur d'action (dégradé : on mesure sa teinte la plus claire).
-  const ratio = await page.evaluate(() => {
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--action').trim();
-    const n = parseInt(v.slice(1), 16);
+  // Lettres à l'encre sur l'orange gilet de la planche principale (couleurs réellement appliquées).
+  const ratio = await page.locator('.screen-title .btn.primary').evaluate((e) => {
+    const rgb = (s: string): number[] => (s.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
     const f = (x: number): number => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4);
-    const l = 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
-    return 1.05 / (l + 0.05);
+    const lum = (c: number[]): number => 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+    const st = getComputedStyle(e);
+    const [hi, lo] = [lum(rgb(st.color)), lum(rgb(st.backgroundColor))].sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
   });
-  expect(ratio, 'texte blanc sur la couleur d’action').toBeGreaterThanOrEqual(4.5);
+  expect(ratio, 'encre sur l’orange gilet').toBeGreaterThanOrEqual(4.5);
+  expect(await page.locator('.screen-title .btn.primary').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(244, 122, 32)');
   expect(await smallTargets(page, '.screen-title button')).toEqual([]);
 
   // Le choix « seul ou à deux » reste à portée, discret, et lisible au doigt.
@@ -154,7 +157,7 @@ test('grille : un gros bouton sous le pouce, un seul toucher, main fantôme puis
   await touch(page, '.screen-modes:not(.leaving) [data-act=back]');
   await settled(page, '.screen-title:not(.leaving) .btn.primary');
 
-  // Un seul toucher avant de jouer : « Jouer » lance la partie seul, avec Maëlle.
+  // Un seul toucher avant de jouer : « Larguer les amarres » lance la partie seul, avec Maëlle.
   let taps = 0;
   await touch(page, '.screen-title:not(.leaving) .btn.primary');
   taps++;

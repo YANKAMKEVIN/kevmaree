@@ -1,0 +1,45 @@
+/* Kevmarée — direction « Bois flotté et cordages » : planches clouées, cordes de chanvre, orange gilet de sauvetage. */
+@font-face { font-family: 'Rubik Wet Paint'; font-style: normal; font-weight: 400; font-display: swap; src: url('./polices/rubik-wet-paint-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Rubik Wet Paint'; font-style: normal; font-weight: 400; font-display: swap; src: url('./polices/rubik-wet-paint-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  /* Palette de la planche : bleu mer profond, orange gilet, bois gris flotté, toile écrue. */
+  --mer: #27445c;
+  --gilet: #f47a20;
+  --bois: #a9a59c;
+  --toile: #ede6d6;
+  /* Dérivés : coque goudronnée (fond de l'enseigne), encre (tout texte sur bois, toile ou gilet). */
+  --coque: #1c3347;
+  --encre: #152a3b;
+  --gilet-chant: #b4530a;
+  --rouille: #7a3305;
+  --bois-clair: #c6c2b8;
+  --bois-chant: #6e6a62;
+  --bois-ombre: #4c4943;
+  --toile-chant: #b9ae96;
+  --chanvre: #c8b27c;
+  /* Les trois cordes des jauges : gilet, chanvre, mer. */
+  --jauge-sante: #f47a20;
+  --jauge-faim: #e9dba9;
+  --jauge-soif: #2f6f9f;
+  /* Cordage : torons en biais sur un boudin ombré (horizontal et vertical). */
+  --corde-h: repeating-linear-gradient(118deg, transparent 0 3px, rgba(70, 50, 14, 0.55) 3px 4.5px), linear-gradient(180deg, #e6d7a8, var(--chanvre) 45%, #86733f);
+  --corde-v: repeating-linear-gradient(28deg, transparent 0 3px, rgba(70, 50, 14, 0.55) 3px 4.5px), linear-gradient(90deg, #e6d7a8, var(--chanvre) 45%, #86733f);
+  --titre: 'Rubik Wet Paint', 'Nunito Variable', system-ui, sans-serif;
+  --ui: 'Nunito Variable', system-ui, sans-serif;
+  --ombre: 0 10px 22px rgba(6, 18, 28, 0.38);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--mer); overflow: hidden; overscroll-behavior: none; }
+body { font-family: var(--ui); color: var(--encre); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; touch-action: none; }
+#app { position: fixed; inset: 0; }
+canvas.game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+img { -webkit-user-drag: none; }
+/* Touche : un carré de toile cousu. */
+kbd { font-family: var(--ui); font-weight: 900; font-size: 0.8em; background: var(--toile); color: var(--encre); border-radius: 3px; padding: 1px 7px; box-shadow: 0 2px 0 var(--toile-chant), inset 0 0 0 1px rgba(21, 42, 59, 0.25); display: inline-block; min-width: 1.6em; text-align: center; }
+.ico { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }

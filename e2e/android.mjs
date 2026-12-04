@@ -52,10 +52,13 @@ try {
   const page = await launch(APK);
   await until(page, 'le jeu démarre', () => window.__kevmaree?.phase === 'menu' && !!document.querySelector('.screen-title [data-act=new]'), 90000);
   check(true, `appli ouverte et écran titre affiché en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  // Charge les polices depuis les fichiers de l'appli (elles ne sont lues qu'à leur premier usage).
-  const POLICES = ['Fraunces Variable', 'Nunito Variable'];
-  await page.evaluate(() => Promise.all(['700 20px "Fraunces Variable"', '700 20px "Nunito Variable"'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
-  check(await page.evaluate((noms) => noms.every((n) => [...document.fonts].some((f) => f.family.replace(/"/g, '') === n && f.status === 'loaded')), POLICES), 'polices embarquées chargées (hors ligne)');
+  // Polices de l'habillage (`--titre` et `--ui` de src/ui/habillage/jetons.css ; tests/unit/habillage.test.ts
+  // veille à ce que cette liste les suive). Chargées depuis les fichiers de l'appli : elles ne sont
+  // lues qu'à leur premier usage.
+  const POLICES = ['400 20px "Rubik Wet Paint"', '700 20px "Nunito Variable"'];
+  await page.evaluate((polices) => Promise.all(polices.map((f) => document.fonts.load(f))).then(() => document.fonts.ready), POLICES).catch(() => {});
+  const absentes = await page.evaluate((noms) => noms.filter((n) => ![...document.fonts].some((f) => f.family.replace(/["']/g, '') === n && f.status === 'loaded')), POLICES.map((f) => f.split('"')[1]));
+  check(absentes.length === 0, `polices embarquées chargées (hors ligne)${absentes.length ? ' : manque ' + absentes.join(', ') : ''}`);
   check(await page.evaluate(() => window.Capacitor?.isNativePlatform() && document.documentElement.classList.contains('natif')), 'pont natif Capacitor actif');
   check((await sh('logcat -d -s Capacitor/Console:*')).includes(`KEVMAREE natif prêt v${VERSION}`), `plugin App branché (journal : « natif prêt v${VERSION} »)`);
   check(await page.evaluate(() => !navigator.serviceWorker?.controller), "pas de service worker dans l'appli (fichiers déjà embarqués)");
@@ -94,7 +97,7 @@ try {
   if (!check(distance > 5, `joystick au doigt : le personnage se déplace (${distance.toFixed(0)} unités)`)) await diag('joystick');
 
   const fps = await measureFps(page);
-  check(fps >= MIN_FPS, `cadence en partie : ${fps.toFixed(0)} images/s (minimum ${MIN_FPS} sur l'émulateur sans carte graphique)`);
+  check(fps >= MIN_FPS, `cadence en partie : ${fps.toFixed(1)} images/s (minimum ${MIN_FPS} sur l'émulateur sans carte graphique)`);
 
   // Bouton retour en partie : pause (l'appli ne se ferme pas) ; une deuxième fois : la partie reprend.
   await retourVers(page, "retour en partie : pause (l'appli ne se ferme pas)", () => window.__kevmaree.phase === 'paused' && !!document.querySelector('.screen-pause'));

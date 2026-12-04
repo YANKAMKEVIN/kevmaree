@@ -1,4 +1,3 @@
-import '@fontsource-variable/fraunces';
 import '@fontsource-variable/nunito';
 import './styles.css';
 import { Game } from './game';
