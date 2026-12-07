@@ -3,7 +3,6 @@ import { CFG } from '../config';
 import type { GameState } from '../sim/types';
 import { weatherAmount } from '../sim/weather';
 import type { Quality } from './context';
-import { mix, PAL } from './palette';
 import type { RaftIndex } from './raftIndex';
 
 /** Lumière ambiante selon l'heure : 0 = plein jour, 1 = nuit noire. */
@@ -207,11 +206,6 @@ export class Atmosphere {
   }
 
   /** Couleur de fond de l'océan selon l'heure. */
-  baseColor(s: GameState): string {
-    const dk = darkness(s.dayTime);
-    return mix('#1B8A97', PAL.night, dk * 0.8);
-  }
-
   isNight(s: GameState): boolean {
     return isNight(s.dayTime);
   }

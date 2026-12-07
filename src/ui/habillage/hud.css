@@ -135,3 +135,8 @@
 @media (prefers-reduced-motion: reduce) {
   .pcard.low .pc-portrait { animation: none; box-shadow: 0 0 0 1.5px var(--encre), 0 0 0 5px var(--gilet); }
 }
+
+/* Composition : chaque panneau du HUD est sa propre petite couche. Sinon tout le HUD (posé sur le canevas
+   qui change à chaque image) forme une couche plein écran que le téléphone recompose à chaque image ;
+   sur un appareil modeste ou l'émulateur sans carte graphique, c'était une passe d'écran entière de plus. */
+.hud > .pcard, .hud-top, .hud-objective, .hud-inv, .toasts, .build-panel, .touch-buttons, .tb-pause, .touch-base, .guide-tip { will-change: transform; }

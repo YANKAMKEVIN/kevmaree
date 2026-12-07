@@ -27,7 +27,7 @@ export class GuideOverlay {
   ) {
     this.root.hidden = true;
     this.root.setAttribute('aria-live', 'polite');
-    this.root.innerHTML = `<svg class="guide-hand" viewBox="0 0 64 64" aria-hidden="true"><path d="${HAND_PATH}"/></svg>`;
+    this.root.innerHTML = `<svg class="guide-hand" viewBox="0 0 64 64" aria-hidden="true"><path class="ombre" d="${HAND_PATH}" transform="translate(0 4)"/><path d="${HAND_PATH}"/></svg>`;
     this.hand = this.root.querySelector('svg')!;
     this.root.prepend(this.spot);
     this.root.appendChild(this.tip);

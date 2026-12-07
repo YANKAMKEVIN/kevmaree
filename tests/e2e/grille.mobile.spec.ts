@@ -175,6 +175,8 @@ test('grille : un gros bouton sous le pouce, un seul toucher, main fantôme puis
   expect(Math.abs(spot.x + spot.width / 2 - (btn.x + btn.width / 2))).toBeLessThan(2);
   expect(Math.abs(spot.y + spot.height / 2 - (btn.y + btn.height / 2))).toBeLessThan(2);
   expect(await smallTargets(page, '.touch.visible button')).toEqual([]);
+  // Le HUD apparaît en fondu (0,4 s) : mesurer pendant le fondu compterait un texte à demi transparent.
+  await expect(page.locator('.hud')).toHaveCSS('opacity', '1');
   expect(await lowContrast(page, '.hud')).toEqual([]);
   expect(await lowContrast(page, '.touch')).toEqual([]);
   expect(await lowContrast(page, '.guide')).toEqual([]);

@@ -113,9 +113,8 @@ export class Renderer {
     for (const p of s.players) if (Math.hypot(p.vel.x, p.vel.y) > 15) this.walk[p.id]! += dt * 12;
     this.trail.update(s.predator.pos.x, s.predator.pos.y, s.predator.mode === 'absent');
 
+    // Pas de fond uni : la mer (opaque) couvre déjà tout le canevas, au pixel près.
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = this.atmo.baseColor(s);
-    g.fillRect(0, 0, this.w, this.h);
 
     let sx = 0;
     let sy = 0;
