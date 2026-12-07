@@ -111,10 +111,11 @@ jobs:
           # Mémoire large (comme Kevrage) : à 4 Go avec SwiftShader hôte, l'émulateur s'arrêtait en plein parcours.
           ram-size: 6144M
           disable-animations: true
-          # Rendu SwiftShader côté hôte (comme Kevrage). Avec « -gpu guest », tout le dessin se faisait
+          # Rendu logiciel côté hôte (ANGLE sur SwiftShader ; « swiftshader_indirect » fermait l'émulateur
+          # dès l'écran titre de Kevmarée). Avec « -gpu guest », tout le dessin se faisait
           # en logiciel dans l'Android invité : même une page vide plafonnait à 9 images/s (mesuré :
           # boucle du jeu coupée, 9,7 i/s), la cadence mesurait l'émulateur et non le jeu.
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           script: npm run mobile:test -- kevmaree-debug.apk
       - name: Captures et journal
         if: always()
