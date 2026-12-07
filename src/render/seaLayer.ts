@@ -2,30 +2,42 @@ import { CFG } from '../config';
 import type { GameState } from '../sim/types';
 import type { View } from './camera';
 import type { RenderKit } from './context';
+import { DeviceTile, fillTiled } from './deviceTile';
 import type { RaftIndex } from './raftIndex';
 
 const T = CFG.tile;
 
 export type { View } from './camera';
 
+/** Tuiles de la mer à l'échelle de l'écran (couche principale et seconde couche lente). */
+const oceanTile = new DeviceTile();
+const swellTile = new DeviceTile();
+
 export function drawOcean(k: RenderKit, view: View, offX: number, offY: number, time: number): void {
   const g = k.g;
+  const src = k.texture('tex_ocean');
+  const cx = (view.x0 + view.x1) / 2;
+  const cy = (view.y0 + view.y1) / 2;
   g.save();
-  const pat = k.pattern(g, 'tex_ocean', 512);
-  g.translate(-offX % 512, -offY % 512);
-  g.fillStyle = pat;
-  g.fillRect(view.x0 - 1024 + (offX % 512), view.y0 - 1024 + (offY % 512), view.x1 - view.x0 + 2048, view.y1 - view.y0 + 2048);
+  if (!fillTiled(g, oceanTile, src, 512, -offX % 512, -offY % 512, cx, cy)) {
+    const pat = k.pattern(g, 'tex_ocean', 512);
+    g.translate(-offX % 512, -offY % 512);
+    g.fillStyle = pat;
+    g.fillRect(view.x0 - 1024 + (offX % 512), view.y0 - 1024 + (offY % 512), view.x1 - view.x0 + 2048, view.y1 - view.y0 + 2048);
+  }
   g.restore();
   if (k.quality === 'high') {
     // Seconde couche plus large qui glisse lentement : la mer respire.
     g.save();
     g.globalAlpha = 0.22;
-    const pat2 = k.pattern(g, 'tex_ocean', 900);
     const ox = (-offX * 0.6 + time * 9) % 900;
     const oy = (-offY * 0.6 + time * 5) % 900;
-    g.translate(ox, oy);
-    g.fillStyle = pat2;
-    g.fillRect(view.x0 - ox - 900, view.y0 - oy - 900, view.x1 - view.x0 + 1800, view.y1 - view.y0 + 1800);
+    if (!fillTiled(g, swellTile, src, 900, ox, oy, cx, cy)) {
+      const pat2 = k.pattern(g, 'tex_ocean', 900);
+      g.translate(ox, oy);
+      g.fillStyle = pat2;
+      g.fillRect(view.x0 - ox - 900, view.y0 - oy - 900, view.x1 - view.x0 + 1800, view.y1 - view.y0 + 1800);
+    }
     g.restore();
   }
   // Reflets scintillants
