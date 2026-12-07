@@ -108,7 +108,8 @@ jobs:
           arch: x86_64
           profile: pixel_7
           cores: 4
-          ram-size: 4096M
+          # Mémoire large (comme Kevrage) : à 4 Go avec SwiftShader hôte, l'émulateur s'arrêtait en plein parcours.
+          ram-size: 6144M
           disable-animations: true
           # Rendu SwiftShader côté hôte (comme Kevrage). Avec « -gpu guest », tout le dessin se faisait
           # en logiciel dans l'Android invité : même une page vide plafonnait à 9 images/s (mesuré :
