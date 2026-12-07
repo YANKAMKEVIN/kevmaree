@@ -99,6 +99,29 @@ try {
   const fps = await measureFps(page);
   check(fps >= MIN_FPS, `cadence en partie : ${fps.toFixed(1)} images/s (minimum ${MIN_FPS} sur l'émulateur sans carte graphique)`);
 
+  // DIAGNOSTIC TEMPORAIRE : où passe le temps d'une image sur l'émulateur ?
+  {
+    const info = await page.evaluate(() => { const c = document.querySelector('canvas'); const g = window.__kevmaree; return { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, cw: c.width, ch: c.height, q: g.renderer.quality, ua: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] }; });
+    console.log('DIAG info', JSON.stringify(info));
+    const js = await page.evaluate(() => new Promise((res) => { const r = window.__kevmaree.renderer; const orig = r.render; let tot = 0, n = 0; r.render = function (...a) { const t = performance.now(); orig.apply(this, a); r.g.getImageData(0, 0, 1, 1); tot += performance.now() - t; n++; }; setTimeout(() => { r.render = orig; res({ n, ms: tot / Math.max(1, n) }); }, 3000); }));
+    console.log('DIAG render+flush ms/image', JSON.stringify(js));
+    const P = await page.evaluate(() => new Promise((res) => { const g = window.__kevmaree; const orig = g.frame; let tot = 0, n = 0; g.frame = function (...a) { const t = performance.now(); orig.apply(this, a); tot += performance.now() - t; n++; }; setTimeout(() => { g.frame = orig; res({ n, ms: tot / Math.max(1, n) }); }, 3000); }));
+    console.log('DIAG frame JS ms/image', JSON.stringify(P));
+    const variant = async (nom, on, off) => { await page.evaluate(on); await sleep(800); const f = await measureFps(page); await page.evaluate(off); console.log(`DIAG fps ${nom}: ${f.toFixed(1)}`); };
+    await variant('normal', '0', '0');
+    await sleep(3000);
+    await variant('normal après 3 s de repos', '0', '0');
+    await variant('sans .hud seul', 'document.querySelector(".hud").style.visibility = "hidden"', 'document.querySelector(".hud").style.visibility = ""');
+    await variant('sans .touch seul', 'document.querySelector(".touch").style.visibility = "hidden"', 'document.querySelector(".touch").style.visibility = ""');
+    await variant('sans guide', 'document.querySelectorAll(".guide").forEach(e => e.style.display = "none")', 'document.querySelectorAll(".guide").forEach(e => e.style.display = "")');
+    await variant('sans dessin du canvas', 'window.__o = window.__kevmaree.renderer.render; window.__kevmaree.renderer.render = () => {}', 'window.__kevmaree.renderer.render = window.__o');
+    await variant('sans HUD ni tactile', 'document.querySelectorAll(".hud, .touch, .screen, #hud, #ui").forEach(e => e.style.visibility = "hidden")', 'document.querySelectorAll(".hud, .touch, .screen, #hud, #ui").forEach(e => e.style.visibility = "")');
+    await variant('canvas caché', 'document.querySelector("canvas").style.visibility = "hidden"', 'document.querySelector("canvas").style.visibility = ""');
+    await variant('qualité basse forcée', 'window.__kevmaree.renderer.quality = "low"', '0');
+    await variant('canvas demi-résolution', 'window.__r = window.__kevmaree.renderer; window.__r.dpr0 = window.__r.dpr; const c = document.querySelector("canvas"); c.width = c.width >> 1; c.height = c.height >> 1; window.__r.dpr = window.__r.dpr / 2', 'window.__kevmaree.renderer.resize()');
+    await variant('rAF seul (boucle du jeu coupée)', 'window.__f = window.__kevmaree.frame; window.__kevmaree.frame = () => requestAnimationFrame(window.__kevmaree.onFrame ?? (() => {}))', 'window.__kevmaree.frame = window.__f');
+  }
+
   // Bouton retour en partie : pause (l'appli ne se ferme pas) ; une deuxième fois : la partie reprend.
   await retourVers(page, "retour en partie : pause (l'appli ne se ferme pas)", () => window.__kevmaree.phase === 'paused' && !!document.querySelector('.screen-pause'));
   await shot('4-pause');
