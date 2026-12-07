@@ -99,7 +99,6 @@ try {
   const fps = await measureFps(page);
   check(fps >= MIN_FPS, `cadence en partie : ${fps.toFixed(1)} images/s (minimum ${MIN_FPS} sur l'émulateur sans carte graphique)`);
 
-
   // Bouton retour en partie : pause (l'appli ne se ferme pas) ; une deuxième fois : la partie reprend.
   await retourVers(page, "retour en partie : pause (l'appli ne se ferme pas)", () => window.__kevmaree.phase === 'paused' && !!document.querySelector('.screen-pause'));
   await shot('4-pause');
